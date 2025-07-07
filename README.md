@@ -22,10 +22,9 @@ ScreenSpeecher - это приложение для Windows, предназна�
 
 1.  **Клонируйте репозиторий**:
     ```bash
-    git clone https://github.com/your-username/ScreenSpeecher.git
+    git clone https://github.com/kabzon93region/ScreenSpeecher.git
     cd ScreenSpeecher
     ```
-    (Замените `your-username/ScreenSpeecher.git` на фактический URL вашего репозитория после публикации)
 
 2.  **Запустите скрипт**:
     Просто запустите файл `ScreenSpeecher.cmd`.
