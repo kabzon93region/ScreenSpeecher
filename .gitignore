@@ -14,7 +14,13 @@ Worked/
 model.pt
 RealESRGAN_x4plus_anime_6B.pth
 russian-dict.txt
+
+# Cursor
 .cursorignore
+
+# other
+requirements_my.txt
+requirements_my.cmd
 
 # Installers
 *.exe 
