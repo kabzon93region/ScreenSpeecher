@@ -3,25 +3,26 @@ chcp 65001
 setlocal enabledelayedexpansion
 set "PYTHONUTF8=1"
 
-REM --- каталог скрипта ---
+REM --- Script directory ---
 pushd "%~dp0"
 
-REM --- виртуальное окружение ---
+REM --- Virtual environment ---
 set "VENV_DIR=%~dp0ScreenSpeecherRus"
 if not exist "%VENV_DIR%\Scripts\python.exe" (
-    call ScreenSpeecher.cmd
+    echo "Virtual environment not found. Please run Install.cmd first."
+    pause
+    exit /b 1
 )
 call "%VENV_DIR%\Scripts\activate"
 
 python -m pip check
 python -m pip cache purge
-python -m pip check
 
-REM --- запуск приложения ---
+REM --- Start application ---
 python ScreenSpeecher.py
 
 popd
 
-REM Ожидание нажатия клавиши для закрытия окна
+REM Wait for key press to close window
 REM pause
 
