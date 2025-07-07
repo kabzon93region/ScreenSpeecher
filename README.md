@@ -60,7 +60,7 @@ ScreenSpeecher - это приложение для Windows, предназна�
 
 ## Вклад и Разработка
 
-Если вы хотите внести свой вклад, создайте форк репозитория, внесите изменения и отправьте pull request. Для сообщений об ошибках используйте раздел [Issues](https://github.com/kabzon93region/video-converter-av1/issues).
+Если вы хотите внести свой вклад, создайте форк репозитория, внесите изменения и отправьте pull request. Для сообщений об ошибках используйте раздел [Issues](https://github.com/kabzon93region/ScreenSpeecher/issues).
 
 
 ## Лицензия
