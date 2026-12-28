@@ -457,12 +457,36 @@ def test_capture_job_saves_files_and_produces_audio(root, tmp_path):
                      "processed.txt", "audio.wav"):
             assert (task_dir / name).is_file(), name
         assert (task_dir / "recognized.txt").read_text(encoding="utf-8") == "Привет мир 150"
+        assert (task_dir / "corrected.txt").read_text(encoding="utf-8") == "Привет мир 150."
         assert not (task_dir / "full_screenshot.png").exists()
         assert not (task_dir / "upscaled.png").exists()
         assert list(settings.temp_dir.iterdir()) == []
         assert "символов" in app.status_label.cget("text")
         assert app.retry_button["state"] == tk.DISABLED
         assert app._last_audio_path == str(task_dir / "audio.wav")
+    finally:
+        app.close()
+
+
+def test_capture_restores_ocr_punctuation_before_speech(root, tmp_path):
+    textproc = TextProcessor(["не"], FirstVowelStresser())
+    loaders, reader, tts, _ = _capture_loaders(
+        ["организмы He вдаваясь"], textproc=textproc,
+    )
+    app, notifications = _make_app(
+        root, _settings(tmp_path), loaders=loaders,
+        upscaler=FakeUpscaler(), audio=FakeAudio(),
+    )
+    try:
+        assert _wait_for(root, lambda: app._state.state is AppState.IDLE)
+        _run_selection_and_wait(root, app, tmp_path)
+        task_dir = next(iter(_settings(tmp_path).worked_dir.iterdir()))
+        assert task_dir.name
+        assert (task_dir / "corrected.txt").read_text(encoding="utf-8") == (
+            "Организмы. Не вдаваясь."
+        )
+        assert tts.calls
+        assert notifications == []
     finally:
         app.close()
 

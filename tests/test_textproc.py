@@ -144,6 +144,58 @@ def test_factory_tolerates_missing_dictionary(tmp_path: Path) -> None:
     assert processor.stresser is stresser
 
 
+def test_normalize_recognized_text_restores_sentence_boundaries() -> None:
+    words = {"из", "их", "не", "это", "ны", "он", "окно", "я"}
+    processor = TextProcessor(words, FirstVowelStresser())
+    raw = (
+        "Итак, я продолжу  Планета Аленга представляет собой весьма интересное явление "
+        "с точки зрения космической этнографии Уже восемь лет мы изучаем племена "
+        "нензолов, живущие здесь Одно Из иХ поселений находится совсем недалеко, "
+        "на другом конце озера, - он указал рукой в окно  - До нас здесь были биологи "
+        "и хорошо изучили их организмы  He вдаваясь в термины, скажу, что это нечто "
+        "среднее между ортодальным гунаноидом, драдическим медведем и палеопигнеем  "
+        "Впрочем, для нас важно не ЭтО-"
+    )
+    expected = (
+        "Итак, я продолжу. Планета Аленга представляет собой весьма интересное явление "
+        "с точки зрения космической этнографии. Уже восемь лет мы изучаем племена "
+        "нензолов, живущие здесь. Одно из их поселений находится совсем недалеко, "
+        "на другом конце озера, — он указал рукой в окно. — До нас здесь были биологи "
+        "и хорошо изучили их организмы. Не вдаваясь в термины, скажу, что это нечто "
+        "среднее между ортодальным гунаноидом, драдическим медведем и палеопигнеем. "
+        "Впрочем, для нас важно не это."
+    )
+    normalized = processor.normalize_recognized_text(raw)
+    assert normalized == expected
+    assert processor.normalize_recognized_text(normalized) == expected
+
+
+def test_normalize_recognized_text_repairs_homoglyphs_and_case() -> None:
+    processor = TextProcessor(
+        {"в", "он", "окно", "из", "их", "не", "термины"}, FirstVowelStresser(),
+    )
+    raw = "ОH указал рукой В ОкнО И3 ИХ He вдаваясь В термины."
+    assert processor.normalize_recognized_text(raw) == (
+        "Он указал рукой в окно из их не вдаваясь в термины."
+    )
+
+
+def test_normalize_recognized_text_keeps_paragraphs_and_clean_text() -> None:
+    processor = make_processor()
+    assert processor.normalize_recognized_text(
+        "Первый абзац\n\nвторой абзац"
+    ) == "Первый абзац.\n\nВторой абзац."
+    assert processor.normalize_recognized_text(
+        "- Привет, - сказал он."
+    ) == "— Привет, — сказал он."
+    assert processor.normalize_recognized_text(
+        "Это тест. Всё хорошо!"
+    ) == "Это тест. Всё хорошо!"
+    assert processor.normalize_recognized_text(
+        "он пришёл Я ушёл"
+    ) == "Он пришёл. Я ушёл."
+
+
 def test_fresh_import_does_not_load_heavy_models() -> None:
     code = (
         "import sys; import screenspeecher.textproc; "

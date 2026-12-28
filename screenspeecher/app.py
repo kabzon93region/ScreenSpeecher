@@ -1166,7 +1166,8 @@ class ScreenSpeecherApp:
 
             stage = "коррекция"
             ctx.report_progress("text", "Подготовка текста…", 0.45)
-            corrected = self.text_processor.correct_text(recognized)
+            cleaned = self.text_processor.normalize_recognized_text(recognized)
+            corrected = self.text_processor.correct_text(cleaned)
             task.save_corrected(corrected)
             processed = self.text_processor.process_text(corrected)
             task.save_processed(processed)

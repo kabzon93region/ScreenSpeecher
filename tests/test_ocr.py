@@ -18,6 +18,20 @@ class DummyReader:
         return self.result
 
 
+class LayoutReader:
+    def __init__(self, items) -> None:
+        self.items = items
+        self.calls = []
+
+    def readtext(self, image, width_ths=None):
+        self.calls.append((image, width_ths))
+        return self.items
+
+
+def _box(x0, y0, x1, y1):
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
 def make_settings(**overrides) -> Settings:
     defaults = {
         "ocr_load_attempts": 2,
@@ -133,3 +147,29 @@ def test_recognize_handles_empty_and_short_items() -> None:
 
 def test_recognize_empty_result() -> None:
     assert recognize(DummyReader([]), "x") == OcrResult(text="", lines=())
+
+
+def test_recognize_merges_line_boxes_and_detects_paragraph_gap() -> None:
+    reader = LayoutReader([
+        (_box(0, 50, 100, 60), "Третья строка", 0.7),
+        (_box(0, 0, 90, 10), "Первая", 0.9),
+        (_box(100, 1, 200, 11), "строка", 0.8),
+        (_box(0, 12, 100, 22), "Вторая строка", 0.6),
+    ])
+    result = recognize(reader, "image-path")
+    assert reader.calls == [("image-path", 2.0)]
+    assert result.text == "Первая строка Вторая строка\n\nТретья строка"
+    assert result.lines == (
+        OcrLine("Первая строка", 0.85),
+        OcrLine("Вторая строка", 0.6),
+        OcrLine("Третья строка", 0.7),
+    )
+
+
+def test_recognize_does_not_invent_paragraphs_for_tiny_boxes() -> None:
+    reader = LayoutReader([
+        (_box(0, 0, 10, 1), "Первая", 0.9),
+        (_box(0, 3, 10, 4), "Вторая", 0.8),
+    ])
+    result = recognize(reader, "image-path")
+    assert result.text == "Первая Вторая"

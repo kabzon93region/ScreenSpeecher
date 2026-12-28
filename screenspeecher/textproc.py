@@ -53,6 +53,123 @@ UNITS: dict[str, str] = {
     "сек": "секунда",
 }
 
+# OCR often returns Latin look-alikes and digits inside Cyrillic words
+# ("ОH", "И3", "He", "0рганизмы"). Map them before dictionary correction.
+_OCR_LATIN_HOMOGLYPHS: dict[str, str] = {
+    "A": "А", "B": "В", "C": "С", "E": "Е", "H": "Н", "K": "К",
+    "M": "М", "O": "О", "P": "Р", "T": "Т", "X": "Х", "Y": "У",
+    "a": "а", "c": "с", "e": "е", "k": "к", "o": "о", "p": "р",
+    "x": "х", "y": "у",
+}
+_OCR_HOMOGLYPHS = str.maketrans({
+    **_OCR_LATIN_HOMOGLYPHS, "0": "о", "3": "з",
+})
+_OCR_DIGIT_HOMOGLYPHS = str.maketrans({"0": "о", "3": "з"})
+_OCR_DIGIT_CHARS = frozenset({"0", "3"})
+_OCR_WORD_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9]+(?:-[A-Za-zА-Яа-яЁё0-9]+)*")
+_CYRILLIC_RE = re.compile(r"[А-Яа-яЁё]")
+
+_OCR_ACRONYMS = frozenset({
+    "СССР", "США", "РФ", "МГУ", "НЛО", "НАТО", "ООН", "ИИ", "ИТ", "ПК",
+    "ТВ", "ДНК", "РНК", "МЧС", "ВДВ", "ФСБ", "ЦРУ", "ЕС", "АЭС", "ТЭЦ",
+    "ГОСТ", "ГИБДД", "ОМОН", "МВД", "ЕГЭ", "ОГЭ", "СМИ", "БПЛА", "ПВО",
+    "ЗОЖ", "СТО", "ВИЧ", "СПИД", "IQ", "API", "URL", "HTTP", "PDF", "ID",
+    "IP", "USB", "CPU", "GPU", "RAM", "SSD", "HDD", "AI", "ML", "IT",
+})
+_FUNCTION_POS = frozenset({"PREP", "CONJ", "PRCL", "ADVB", "NPRO", "PRED"})
+_NAME_GRAMMEMES = frozenset({"Name", "Surn", "Patr", "Geox", "Orgn", "Trad"})
+_BLOCKING_LEFT_POS = frozenset({"NPRO", "NUMR", "PREP", "CONJ", "PRCL"})
+_LEFT_NOUN_POS = frozenset({"NOUN", "ADJF", "PRTF"})
+# Conservative sentence starts used only where punctuation is absent.  Words
+# such as «как», «что», «если» are frequent inside a clause, so an accidental
+# capital there must not add a false full stop.
+_GAP_STARTERS = frozenset({
+    "а", "но", "и", "он", "она", "оно", "они", "мы", "вы", "я", "ты",
+    "это", "этот", "эта", "эти", "тот", "та", "те", "одно", "один", "одна",
+    "одни", "уже", "ещё", "еще", "впрочем", "однако", "поэтому", "тогда",
+    "теперь", "здесь", "там", "потом", "затем", "сначала", "снова", "опять",
+    "вдруг", "наконец", "кажется", "конечно", "вероятно", "наверное",
+    "правда", "ведь", "вот", "так", "итак", "также", "тоже", "кроме",
+    "после", "перед", "через", "между", "около", "вокруг", "вместо", "до",
+    "не", "ни", "да", "нет", "можно", "нужно", "надо", "его", "её", "ее",
+    "их", "мой", "моя", "мои", "твой", "свой", "своя", "свои", "наш",
+    "наша", "наши", "ваш", "ваша", "ваши", "кто", "где", "куда", "откуда",
+    "почему", "зачем", "сколько", "какой", "какая", "какие", "который",
+    "которая", "которые", "все", "весь", "вся", "каждый", "каждая",
+    "другой", "другая", "другие", "много", "мало", "несколько", "больше",
+    "меньше", "лучше", "хуже", "первый", "второй", "вторая", "третий",
+    "новый", "новая", "новые", "старый", "старая", "старые", "хорошо",
+    "плохо", "спасибо", "пожалуйста", "извините", "простите", "привет",
+    "здравствуйте", "давайте", "давай", "смотри", "послушай", "знаешь",
+    "видишь", "понимаешь", "представь", "скажи", "ответь", "подожди",
+    "стой", "помоги", "помогите",
+})
+
+_COMMA_BOUNDARY_RE = re.compile(
+    r"(?P<prev>[А-Яа-яЁёA-Za-z]+(?:-[А-Яа-яЁёA-Za-z]+)*)"
+    r"\s*(?P<punct>[,;])\s*(?P<dash>[—–-]\s*)?"
+    r"(?P<next>[А-ЯЁ][а-яё]*)\b"
+)
+_DASH_BOUNDARY_RE = re.compile(
+    r"(?P<prev>[А-Яа-яЁёA-Za-z]+(?:-[А-Яа-яЁёA-Za-z]+)*)"
+    r"\s+—\s+(?P<next>[А-ЯЁ][а-яё]*)\b"
+)
+_GAP_BOUNDARY_RE = re.compile(
+    r"(?P<prev>[А-Яа-яЁёA-Za-z]+(?:-[А-Яа-яЁёA-Za-z]+)*)"
+    r"(?P<space> +)(?P<next>[А-ЯЁ][а-яё]*)\b"
+)
+_TERMINAL_RE = re.compile(r"[.!?…](?:[»\"')\]}]+)?$")
+
+
+@functools.lru_cache(maxsize=1)
+def _morph_analyzer() -> Any:
+    import pymorphy3
+
+    return pymorphy3.MorphAnalyzer()
+
+
+def _token_parse(word: str) -> Any:
+    parses = _morph_analyzer().parse(word.lower())
+    return parses[0] if parses else None
+
+
+def _has_name_grammeme(parse: Any) -> bool:
+    return bool(parse.tag.grammemes & _NAME_GRAMMEMES)
+
+
+def _capitalize_sentences(text: str) -> str:
+    chars = list(text)
+    expect_upper = True
+    length = len(chars)
+    for index, char in enumerate(chars):
+        if expect_upper:
+            if char.isalpha():
+                chars[index] = char.upper()
+                expect_upper = False
+            elif char.isdigit():
+                expect_upper = False
+            continue
+        if char in ".!?…":
+            if char == "…":
+                expect_upper = True
+            else:
+                next_char = chars[index + 1] if index + 1 < length else ""
+                if (not next_char or next_char.isspace()
+                        or next_char in "»\"')]}—–-"):
+                    expect_upper = True
+    return "".join(chars)
+
+
+def _is_sentence_start(text: str, index: int) -> bool:
+    prefix = text[:index].rstrip()
+    while prefix and prefix[-1] in "»\"')]}":
+        prefix = prefix[:-1].rstrip()
+    if prefix.endswith(("—", "–", "-")):
+        prefix = prefix[:-1].rstrip()
+        while prefix and prefix[-1] in "»\"')]}":
+            prefix = prefix[:-1].rstrip()
+    return not prefix or prefix[-1] in ".!?…"
+
 
 class TextProcessor:
     """Dictionary correction, number expansion, stress marks and TTS pauses."""
@@ -197,6 +314,228 @@ class TextProcessor:
             return correct(match.group(0))
 
         return RUS_LETTERS_PATTERN.sub(repl, text)
+
+    # ------------------------------------------------------------------
+    # OCR text cleanup and punctuation restoration
+    # ------------------------------------------------------------------
+    def normalize_recognized_text(self, text: str) -> str:
+        """Clean OCR output and restore sentence boundaries before TTS.
+
+        EasyOCR often loses tiny punctuation marks on game screenshots.  The
+        visual line structure and capitalization are usually preserved better,
+        so this step repairs look-alike characters and inserts sentence stops
+        where a new title-case clause clearly starts.  Dictionary correction
+        still runs separately afterwards.
+        """
+        if not text or not text.strip():
+            return ""
+        paragraphs: List[str] = []
+        for raw_paragraph in re.split(r"\n+", text):
+            paragraph = raw_paragraph.strip()
+            if not paragraph or not re.search(r"[0-9A-Za-zА-Яа-яЁё]", paragraph):
+                continue
+            normalized = self._normalize_paragraph(paragraph)
+            if normalized:
+                paragraphs.append(normalized)
+        if not paragraphs:
+            return re.sub(r"\s+", " ", text).strip()
+        return "\n\n".join(paragraphs)
+
+    def _normalize_paragraph(self, paragraph: str) -> str:
+        text = re.sub(r"[ \t\u00a0]+", " ", paragraph)
+        has_cyrillic = bool(_CYRILLIC_RE.search(text))
+        text = _OCR_WORD_RE.sub(
+            lambda match: self._repair_ocr_token(match.group(0), has_cyrillic),
+            text,
+        )
+        text = self._normalize_punctuation_spacing(text)
+        text = self._restore_sentence_boundaries(text)
+        text = self._normalize_word_case(text)
+        text = _capitalize_sentences(text)
+        text = re.sub(r" {2,}", " ", text).strip()
+        return self._finish_paragraph(text)
+
+    def _repair_ocr_token(self, token: str, cyrillic_context: bool = False) -> str:
+        if not _CYRILLIC_RE.search(token):
+            if not cyrillic_context or not token.isascii() or not token.isalpha():
+                return token
+            if not all(char in _OCR_LATIN_HOMOGLYPHS for char in token):
+                return token
+            mapped = token.translate(_OCR_HOMOGLYPHS)
+            if not mapped or not self._looks_common(mapped.lower()):
+                return token
+            return mapped
+        latin = [char for char in token if char.isascii() and char.isalpha()]
+        digits = [char for char in token if char.isdigit()]
+        if latin:
+            if not all(char in _OCR_LATIN_HOMOGLYPHS for char in latin):
+                return token
+            if not all(char in _OCR_DIGIT_CHARS for char in digits):
+                return token
+            return token.translate(_OCR_HOMOGLYPHS)
+        if digits:
+            if not all(char in _OCR_DIGIT_CHARS for char in digits):
+                return token
+            return token.translate(_OCR_DIGIT_HOMOGLYPHS)
+        return token
+
+    def _normalize_punctuation_spacing(self, text: str) -> str:
+        text = re.sub(r"^[ \t]*[-–—−][ \t]*", "— ", text)
+        text = re.sub(r"\s*,\s*[-–—−]\s*", ", — ", text)
+        text = re.sub(r"(?<=[.!?…])\s*[-–—−]\s*", " — ", text)
+        text = re.sub(r"\s+[-–—−]\s+", " — ", text)
+        text = re.sub(r" +([,.;:!?…])", r"\1", text)
+        text = re.sub(r"([,;:!?…])(?=[A-Za-zА-Яа-яЁё])", r"\1 ", text)
+        text = re.sub(r"\.(?=[A-ZА-ЯЁ])", ". ", text)
+        text = re.sub(r"([«(\[])\s+", r"\1", text)
+        text = re.sub(r"\s+([»)\]])", r"\1", text)
+        return re.sub(r" {2,}", " ", text).strip()
+
+    def _restore_sentence_boundaries(self, text: str) -> str:
+        def comma_repl(match: "re.Match[str]") -> str:
+            previous, following = match.group("prev"), match.group("next")
+            if (self._is_function_start(following)
+                    or self._is_verb_to_noun(previous, following)):
+                separator = " — " if match.group("dash") else " "
+                return f"{previous}.{separator}{following}"
+            return match.group(0)
+
+        def dash_repl(match: "re.Match[str]") -> str:
+            previous, following = match.group("prev"), match.group("next")
+            if (self._is_gap_starter(following)
+                    and not self._blocks_mid_sentence_split(previous)):
+                return f"{previous}. — {following}"
+            return match.group(0)
+
+        def gap_repl(match: "re.Match[str]") -> str:
+            previous, following = match.group("prev"), match.group("next")
+            if self._blocks_mid_sentence_split(previous):
+                return match.group(0)
+            if (self._is_gap_starter(following)
+                    or self._is_verb_to_noun(previous, following, persons_only=True)):
+                return f"{previous}. {following}"
+            return match.group(0)
+
+        text = _COMMA_BOUNDARY_RE.sub(comma_repl, text)
+        text = _DASH_BOUNDARY_RE.sub(dash_repl, text)
+        for _ in range(3):
+            updated = _GAP_BOUNDARY_RE.sub(gap_repl, text)
+            if updated == text:
+                break
+            text = updated
+        return text
+
+    def _is_function_start(self, word: str) -> bool:
+        if word == "Я":
+            return True
+        if len(word) < 2 or not word[0].isupper() or not word[1:].islower():
+            return False
+        parse = _token_parse(word)
+        if parse is None or _has_name_grammeme(parse):
+            return False
+        if parse.tag.POS in _FUNCTION_POS:
+            return True
+        return bool(parse.tag.grammemes & {"Apro", "Anum"})
+
+    def _is_gap_starter(self, word: str) -> bool:
+        if word == "Я":
+            return True
+        if len(word) < 2 or not word[0].isupper() or not word[1:].islower():
+            return False
+        return word.lower() in _GAP_STARTERS
+
+    def _is_verb_to_noun(
+        self, previous: str, following: str, *, persons_only: bool = False,
+    ) -> bool:
+        if len(following) < 2 or not following[0].isupper() or not following[1:].islower():
+            return False
+        previous_parse = _token_parse(previous)
+        if previous_parse is None or previous_parse.tag.POS != "VERB":
+            return False
+        if persons_only and not (previous_parse.tag.grammemes & {"1per", "2per"}):
+            return False
+        following_parse = _token_parse(following)
+        if following_parse is None or _has_name_grammeme(following_parse):
+            return False
+        tag = following_parse.tag
+        return tag.POS in _LEFT_NOUN_POS and tag.case == "nomn"
+
+    def _blocks_mid_sentence_split(self, previous: str) -> bool:
+        parse = _token_parse(previous)
+        if parse is None:
+            return False
+        tag = parse.tag
+        if tag.POS in _BLOCKING_LEFT_POS:
+            return True
+        return bool(tag.grammemes & {"Apro", "Anum"})
+
+    def _looks_common(self, lowered: str) -> bool:
+        if self.words:
+            return lowered in self.words
+        parse = _token_parse(lowered)
+        return bool(parse and parse.tag.POS is not None
+                    and not _has_name_grammeme(parse))
+
+    def _normalize_word_case(self, text: str) -> str:
+        def repl(match: "re.Match[str]") -> str:
+            token = match.group(0)
+            if not _CYRILLIC_RE.search(token):
+                return token
+            at_sentence_start = _is_sentence_start(text, match.start())
+            parts = token.split("-")
+            return "-".join(
+                self._normalize_token_part(
+                    part, at_sentence_start and index == 0,
+                )
+                for index, part in enumerate(parts)
+            )
+
+        return _OCR_WORD_RE.sub(repl, text)
+
+    def _normalize_token_part(self, part: str, sentence_start: bool) -> str:
+        if not part or not _CYRILLIC_RE.search(part):
+            return part
+        if any(char.isdigit() for char in part):
+            return part
+        if any(char.isascii() and char.isalpha() for char in part):
+            return part
+        if part == "Я" or part in _OCR_ACRONYMS:
+            return part
+        lowered = part.lower()
+        common = self._looks_common(lowered)
+        if len(part) == 1:
+            return lowered
+        if part.isupper():
+            return lowered if common else part
+        titlecase = part[0].isupper() and part[1:].islower()
+        if titlecase:
+            if sentence_start:
+                return part
+            if not common:
+                return part
+            parse = _token_parse(part)
+            if parse is None or _has_name_grammeme(parse):
+                return part
+            tag = parse.tag
+            if tag.POS in _FUNCTION_POS or (tag.grammemes & {"Apro", "Anum"}):
+                return lowered
+            return part
+        # Mixed lowercase/uppercase inside a word is an OCR artefact.
+        if common:
+            return lowered
+        return part
+
+    def _finish_paragraph(self, paragraph: str) -> str:
+        text = paragraph.strip()
+        if not text:
+            return text
+        if _TERMINAL_RE.search(text):
+            return text
+        if text[-1] in ",;:—–-":
+            text = text[:-1].rstrip()
+        if text and not _TERMINAL_RE.search(text):
+            text += "."
+        return text
 
     # ------------------------------------------------------------------
     # Stress and TTS formatting
