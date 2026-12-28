@@ -26,6 +26,9 @@ _SENTENCE_BOUNDARY_RE = re.compile(r"(?<=[.!?…])\s+")
 _HAS_WORD_RE = re.compile(r"[0-9A-Za-zА-Яа-яЁё]")
 _TOKEN_RE = re.compile(r"\d+(?:[ \u00a0]\d+)+|\S+")
 _XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+# Silero accepts percentage prosody values. 115% is a measured middle ground
+# between normal speech and the old fast=120% mode (about 12% shorter than normal).
+_SSML_RATES = {"fast": "115%"}
 
 
 def _check_tts_rate(rate: str) -> str:
@@ -141,10 +144,10 @@ class TtsRunResult:
 class TtsModel:
     """Thin wrapper over the pickled Silero model (CPU by default).
 
-    Slow speech is not required here: supported rates are Silero's ``medium``
-    (normal), ``fast`` (about 1.2×) and ``x-fast`` (about 1.5×).  Faster rates
-    are passed as SSML ``prosody rate`` so the voice keeps its pitch; ``medium``
-    keeps the original plain-text call.
+    Slow speech is not required here: supported rates are ``medium`` (normal)
+    and ``fast`` (about 1.14×, using Silero's ``115%`` prosody rate).  The fast
+    rate is passed as SSML ``prosody rate`` so the voice keeps its pitch;
+    ``medium`` keeps the original plain-text call.
     """
 
     def __init__(self, model: Any, *, sample_rate: int = 48000,
@@ -165,7 +168,7 @@ class TtsModel:
             )
         else:
             audio = self._model.apply_tts(
-                ssml_text=_ssml_with_rate(text, self.rate),
+                ssml_text=_ssml_with_rate(text, _SSML_RATES[self.rate]),
                 speaker=self.speaker, sample_rate=self.sample_rate,
             )
         if hasattr(audio, "detach"):

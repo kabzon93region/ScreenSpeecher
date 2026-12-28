@@ -563,6 +563,7 @@ def test_window_has_compact_dark_layout_and_speed_selector(root, tmp_path, monke
         assert app.status_label.cget("fg") == UI_TEXT
         assert app.detail_label.cget("fg") == UI_MUTED
         assert app.speed_var.get() == TTS_RATE_LABELS["fast"]
+        assert set(TTS_RATE_LABELS) == {"medium", "fast"}
         assert app.speed_menu.cget("bg") == UI_BUTTON
         assert root.wm_geometry().startswith(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}")
         assert app.retry_button.winfo_manager() == ""
@@ -594,13 +595,13 @@ def test_speed_selection_updates_model_and_persists(root, tmp_path, monkeypatch)
     model = RateTtsModel()
     app.tts_model = model
     try:
-        app._on_speed_label(TTS_RATE_LABELS["x-fast"])
-        assert app._tts_rate == "x-fast"
-        assert model.rate == "x-fast"
-        assert model.rate_calls == ["x-fast"]
+        app._on_speed_label(TTS_RATE_LABELS["medium"])
+        assert app._tts_rate == "medium"
+        assert model.rate == "medium"
+        assert model.rate_calls == ["medium"]
         preference = settings.local_app_data_dir / "settings.json"
         data = json.loads(preference.read_text(encoding="utf-8"))
-        assert data == {"tts_rate": "x-fast"}
+        assert data == {"tts_rate": "medium"}
     finally:
         app.close()
 
@@ -622,16 +623,32 @@ def test_saved_speed_preference_is_loaded(root, tmp_path, monkeypatch):
 
 
 def test_env_speed_overrides_saved_preference(root, tmp_path, monkeypatch):
-    monkeypatch.setenv(ENV_TTS_RATE, "x-fast")
-    settings = replace(_settings(tmp_path), tts_rate="x-fast")
+    monkeypatch.setenv(ENV_TTS_RATE, "medium")
+    settings = replace(_settings(tmp_path), tts_rate="medium")
     local = settings.local_app_data_dir
     local.mkdir(parents=True, exist_ok=True)
     (local / "settings.json").write_text(
-        json.dumps({"tts_rate": "medium"}), encoding="utf-8",
+        json.dumps({"tts_rate": "fast"}), encoding="utf-8",
     )
     app, _ = _make_app(root, settings, start_loading=False)
     try:
-        assert app._tts_rate == "x-fast"
-        assert app.speed_var.get() == TTS_RATE_LABELS["x-fast"]
+        assert app._tts_rate == "medium"
+        assert app.speed_var.get() == TTS_RATE_LABELS["medium"]
+    finally:
+        app.close()
+
+
+def test_legacy_very_fast_preference_falls_back_to_fast(root, tmp_path, monkeypatch):
+    monkeypatch.delenv(ENV_TTS_RATE, raising=False)
+    settings = _settings(tmp_path)
+    local = settings.local_app_data_dir
+    local.mkdir(parents=True, exist_ok=True)
+    (local / "settings.json").write_text(
+        json.dumps({"tts_rate": "x-fast"}), encoding="utf-8",
+    )
+    app, _ = _make_app(root, settings, start_loading=False)
+    try:
+        assert app._tts_rate == "fast"
+        assert app.speed_var.get() == TTS_RATE_LABELS["fast"]
     finally:
         app.close()

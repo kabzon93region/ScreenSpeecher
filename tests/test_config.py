@@ -34,6 +34,7 @@ def test_defaults_are_relative_to_project_and_balanced():
     assert config.DEFAULT_UPSCALE_MODE == "balanced"
     assert config.DEFAULT_DEVICE == "auto"
     assert config.DEFAULT_TTS_RATE == "fast"
+    assert config.VALID_TTS_RATES == ("medium", "fast")
     assert root / "russian-dict.txt" == Settings().dict_path
     assert root / "model.pt" == Settings().tts_model_path
     assert root / "Worked" == Settings().worked_dir
@@ -59,7 +60,7 @@ def test_valid_environment_overrides():
         ENV_MAX_STORAGE_MB: "750",
         ENV_MAX_TTS_CHARS: "5000",
         ENV_TTS_CHUNK_CHARS: "300",
-        ENV_TTS_RATE: "x-fast",
+        ENV_TTS_RATE: "medium",
         ENV_UPSCALE_MAX_OUTPUT_MP: "2,5",
         ENV_BALANCED_SR_MAX_PIXELS: "12345",
         ENV_BALANCED_LANCZOS_MAX_PIXELS: "54321",
@@ -72,7 +73,7 @@ def test_valid_environment_overrides():
     assert settings.max_storage_mb == 750
     assert settings.max_tts_chars == 5000
     assert settings.tts_chunk_chars == 300
-    assert settings.tts_rate == "x-fast"
+    assert settings.tts_rate == "medium"
     assert settings.upscale_max_output_mp == 2.5
     assert settings.balanced_sr_max_pixels == 12345
     assert settings.balanced_lanczos_max_pixels == 54321
@@ -149,15 +150,15 @@ def test_tts_rate_preference_roundtrip(tmp_path):
     assert load_tts_rate_preference(local) is None
     assert not preferences_path(local).exists()
 
-    save_tts_rate_preference(local, "x-fast")
-    assert load_tts_rate_preference(local) == "x-fast"
+    save_tts_rate_preference(local, "medium")
+    assert load_tts_rate_preference(local) == "medium"
     path = preferences_path(local)
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data == {"tts_rate": "x-fast"}
+    assert data == {"tts_rate": "medium"}
 
-    save_tts_rate_preference(local, "medium")
+    save_tts_rate_preference(local, "fast")
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["tts_rate"] == "medium"
+    assert data["tts_rate"] == "fast"
 
 
 def test_tts_rate_preference_keeps_other_keys_and_ignores_invalid_files(tmp_path, caplog):
@@ -170,17 +171,26 @@ def test_tts_rate_preference_keeps_other_keys_and_ignores_invalid_files(tmp_path
     assert any("invalid saved tts_rate" in record.getMessage() for record in caplog.records)
 
     path.write_text('{"theme": "dark", "tts_rate": "fast"}', encoding="utf-8")
-    save_tts_rate_preference(local, "x-fast")
+    save_tts_rate_preference(local, "medium")
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data == {"theme": "dark", "tts_rate": "x-fast"}
+    assert data == {"theme": "dark", "tts_rate": "medium"}
 
     path.write_text("{not json", encoding="utf-8")
     with caplog.at_level(logging.WARNING, logger="screenspeecher.config"):
         assert load_tts_rate_preference(local) is None
-    save_tts_rate_preference(local, "medium")
-    assert json.loads(path.read_text(encoding="utf-8")) == {"tts_rate": "medium"}
+    save_tts_rate_preference(local, "fast")
+    assert json.loads(path.read_text(encoding="utf-8")) == {"tts_rate": "fast"}
 
 
 def test_tts_rate_preference_rejects_unknown_rate(tmp_path):
     with pytest.raises(ValueError):
         save_tts_rate_preference(tmp_path, "turbo")
+
+
+def test_removed_very_fast_rate_is_rejected(tmp_path):
+    with pytest.raises(ValueError):
+        save_tts_rate_preference(tmp_path, "x-fast")
+    local = tmp_path / "local"
+    local.mkdir()
+    (local / "settings.json").write_text('{"tts_rate": "x-fast"}', encoding="utf-8")
+    assert load_tts_rate_preference(local) is None

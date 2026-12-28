@@ -85,7 +85,6 @@ UI_FONT_SMALL = ("Segoe UI", 8)
 TTS_RATE_CHOICES: Tuple[Tuple[str, str], ...] = (
     ("medium", "Обычная"),
     ("fast", "Быстрая"),
-    ("x-fast", "Очень быстрая"),
 )
 TTS_RATE_LABELS = dict(TTS_RATE_CHOICES)
 TTS_RATE_CODES = {label: code for code, label in TTS_RATE_CHOICES}
@@ -1575,8 +1574,9 @@ def _show_already_running() -> None:
             "ScreenSpeecher уже запущен. Закройте окно первой программы.",
         )
         root.destroy()
-    except Exception as exc:  # noqa: BLE001 - fall back to the console
-        print("ScreenSpeecher is already running: %s" % exc, file=sys.stderr)
+    except Exception as exc:  # noqa: BLE001 - fall back to the console if present
+        if sys.stderr is not None:
+            print("ScreenSpeecher is already running: %s" % exc, file=sys.stderr)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -1594,7 +1594,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         try:
             settings.ensure_directories()
         except OSError as exc:
-            print("Cannot create application directories: %s" % exc, file=sys.stderr)
+            if sys.stderr is not None:
+                print("Cannot create application directories: %s" % exc, file=sys.stderr)
             exit_code = 2
             return exit_code
         log_path = setup_logging(settings.logs_dir)

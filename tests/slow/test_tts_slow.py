@@ -1,4 +1,4 @@
-"""Slow check: real Silero speech gets shorter at the fast rate."""
+"""Slow check: real Silero fast speech is shorter but still intermediate."""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -23,4 +23,4 @@ def test_real_silero_fast_rate_shortens_audio() -> None:
     fast = model.synthesize(TEXT)
     assert len(normal) > 0
     ratio = len(fast) / len(normal)
-    assert 0.70 <= ratio <= 0.90, ratio
+    assert 0.84 <= ratio <= 0.93, ratio

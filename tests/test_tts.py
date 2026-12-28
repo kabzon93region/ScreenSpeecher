@@ -325,7 +325,7 @@ def test_load_tts_uses_path_loader_and_wraps_model(tmp_path: Path) -> None:
     audio = model.synthesize("Привет")
     assert audio.shape == (8,)
     assert raw.calls == [(
-        None, '<speak><prosody rate="fast">Привет</prosody></speak>',
+        None, '<speak><prosody rate="115%">Привет</prosody></speak>',
         "kseniya", 48000,
     )]
 
@@ -336,23 +336,25 @@ def test_tts_model_uses_plain_text_for_medium_and_escapes_ssml() -> None:
     model.synthesize("Привет & <мир>")
     assert raw.calls[-1] == ("Привет & <мир>", None, "kseniya", 48000)
 
-    model.set_rate("x-fast")
+    model.set_rate("fast")
     model.synthesize("Привет & <мир>\x0b")
     assert raw.calls[-1] == (
         None,
-        '<speak><prosody rate="x-fast">Привет &amp; &lt;мир&gt;</prosody></speak>',
+        '<speak><prosody rate="115%">Привет &amp; &lt;мир&gt;</prosody></speak>',
         "kseniya",
         48000,
     )
 
 
-def test_tts_model_rejects_unknown_rate() -> None:
+def test_tts_model_rejects_unknown_or_removed_rate() -> None:
     raw = FakeRawModel()
-    with pytest.raises(ValueError):
-        TtsModel(raw, rate="turbo")
+    for rate in ("turbo", "x-fast"):
+        with pytest.raises(ValueError):
+            TtsModel(raw, rate=rate)
     model = TtsModel(raw, rate="medium")
-    with pytest.raises(ValueError):
-        model.set_rate("turbo")
+    for rate in ("turbo", "x-fast"):
+        with pytest.raises(ValueError):
+            model.set_rate(rate)
 
 
 def test_load_tts_downloads_missing_model(tmp_path: Path) -> None:

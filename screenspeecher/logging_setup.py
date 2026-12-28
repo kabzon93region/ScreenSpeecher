@@ -77,12 +77,14 @@ def setup_logging(
 
     Returns the active log file path.  The log does not contain screen or
     recognized-text content; modules log sizes, timings and errors only.
+    When launched with ``pythonw.exe`` there are no console streams, so the
+    console sink is skipped and logging goes to the file only.
     """
     logs_dir = Path(logs_dir)
     logs_dir.mkdir(parents=True, exist_ok=True)
     log_path = logs_dir / LOG_FILENAME
     logger.remove()
-    if console:
+    if console and sys.stderr is not None:
         logger.add(
             sys.stderr, level=level, format=LOG_FORMAT_CONSOLE,
             colorize=bool(getattr(sys.stderr, "isatty", lambda: False)()),

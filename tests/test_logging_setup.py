@@ -46,6 +46,17 @@ def test_setup_logging_writes_message_fields(tmp_path):
     assert "a warning with format" in text
 
 
+def test_setup_logging_skips_console_when_stderr_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "stderr", None)
+    path = setup_logging(tmp_path, level="INFO", console=True)
+    try:
+        logger.info("no-console-message")
+        logger.complete()
+    finally:
+        reset_logging()
+    assert "no-console-message" in _read_logs(path)
+
+
 def test_setup_logging_rotates_and_keeps_retention(tmp_path):
     path = setup_logging(tmp_path, level="INFO", console=False,
                          rotation="250 B", retention=3)
