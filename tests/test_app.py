@@ -2,16 +2,27 @@
 from __future__ import annotations
 
 import gc
+import json
 import time
 import tkinter as tk
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
 
-from screenspeecher.app import ScreenSpeecherApp
-from screenspeecher.config import Settings
+from screenspeecher.app import (
+    ScreenSpeecherApp,
+    TTS_RATE_LABELS,
+    UI_BG,
+    UI_BUTTON,
+    UI_MUTED,
+    UI_TEXT,
+    WINDOW_HEIGHT,
+    WINDOW_WIDTH,
+)
+from screenspeecher.config import ENV_TTS_RATE, Settings
 from screenspeecher.state import AppState, ComponentStatus, Readiness
 from screenspeecher.textproc import TextProcessor
 from screenspeecher.upscale import Plan, UpscaleOutcome
@@ -141,6 +152,17 @@ class BlockingTtsModel(FakeTtsModel):
         self.started.set()
         assert self.release.wait(5.0)
         return super().synthesize(text)
+
+
+class RateTtsModel(FakeTtsModel):
+    def __init__(self):
+        super().__init__()
+        self.rate = "fast"
+        self.rate_calls = []
+
+    def set_rate(self, rate):
+        self.rate_calls.append(rate)
+        self.rate = rate
 
 
 def _settings(tmp_path, mode="fast"):
@@ -530,3 +552,86 @@ def test_error_is_cleared_when_component_resets():
     readiness.reset_component("ocr")
     assert readiness.status("ocr") is ComponentStatus.PENDING
     assert "ocr" not in readiness.errors
+
+
+def test_window_has_compact_dark_layout_and_speed_selector(root, tmp_path, monkeypatch):
+    monkeypatch.delenv(ENV_TTS_RATE, raising=False)
+    app, _ = _make_app(root, _settings(tmp_path), start_loading=False)
+    try:
+        assert root.cget("bg") == UI_BG
+        assert app.status_label.cget("bg") == UI_BG
+        assert app.status_label.cget("fg") == UI_TEXT
+        assert app.detail_label.cget("fg") == UI_MUTED
+        assert app.speed_var.get() == TTS_RATE_LABELS["fast"]
+        assert app.speed_menu.cget("bg") == UI_BUTTON
+        assert root.wm_geometry().startswith(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}")
+        assert app.retry_button.winfo_manager() == ""
+    finally:
+        app.close()
+
+
+def test_long_status_expands_then_collapses_window(root, tmp_path, monkeypatch):
+    monkeypatch.delenv(ENV_TTS_RATE, raising=False)
+    app, _ = _make_app(root, _settings(tmp_path), start_loading=False)
+    try:
+        root.update_idletasks()
+        app._show_status("Ошибка: " + "очень длинное сообщение " * 12, "error")
+        root.update()
+        expanded = app._window_height
+        assert expanded > WINDOW_HEIGHT
+
+        app._show_status("Готово.", "info")
+        root.update()
+        assert app._window_height == WINDOW_HEIGHT
+    finally:
+        app.close()
+
+
+def test_speed_selection_updates_model_and_persists(root, tmp_path, monkeypatch):
+    monkeypatch.delenv(ENV_TTS_RATE, raising=False)
+    settings = _settings(tmp_path)
+    app, _ = _make_app(root, settings, start_loading=False)
+    model = RateTtsModel()
+    app.tts_model = model
+    try:
+        app._on_speed_label(TTS_RATE_LABELS["x-fast"])
+        assert app._tts_rate == "x-fast"
+        assert model.rate == "x-fast"
+        assert model.rate_calls == ["x-fast"]
+        preference = settings.local_app_data_dir / "settings.json"
+        data = json.loads(preference.read_text(encoding="utf-8"))
+        assert data == {"tts_rate": "x-fast"}
+    finally:
+        app.close()
+
+
+def test_saved_speed_preference_is_loaded(root, tmp_path, monkeypatch):
+    monkeypatch.delenv(ENV_TTS_RATE, raising=False)
+    settings = _settings(tmp_path)
+    local = settings.local_app_data_dir
+    local.mkdir(parents=True, exist_ok=True)
+    (local / "settings.json").write_text(
+        json.dumps({"tts_rate": "medium"}), encoding="utf-8",
+    )
+    app, _ = _make_app(root, settings, start_loading=False)
+    try:
+        assert app._tts_rate == "medium"
+        assert app.speed_var.get() == TTS_RATE_LABELS["medium"]
+    finally:
+        app.close()
+
+
+def test_env_speed_overrides_saved_preference(root, tmp_path, monkeypatch):
+    monkeypatch.setenv(ENV_TTS_RATE, "x-fast")
+    settings = replace(_settings(tmp_path), tts_rate="x-fast")
+    local = settings.local_app_data_dir
+    local.mkdir(parents=True, exist_ok=True)
+    (local / "settings.json").write_text(
+        json.dumps({"tts_rate": "medium"}), encoding="utf-8",
+    )
+    app, _ = _make_app(root, settings, start_loading=False)
+    try:
+        assert app._tts_rate == "x-fast"
+        assert app.speed_var.get() == TTS_RATE_LABELS["x-fast"]
+    finally:
+        app.close()

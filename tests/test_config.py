@@ -1,6 +1,7 @@
 """Tests for settings defaults, environment overrides and validation."""
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
@@ -16,10 +17,14 @@ from screenspeecher.config import (
     ENV_MAX_TTS_CHARS,
     ENV_RETENTION_DAYS,
     ENV_TTS_CHUNK_CHARS,
+    ENV_TTS_RATE,
     ENV_UPSCALE_MAX_OUTPUT_MP,
     ENV_UPSCALE_MODE,
     Settings,
     load_settings,
+    load_tts_rate_preference,
+    preferences_path,
+    save_tts_rate_preference,
 )
 
 
@@ -28,12 +33,14 @@ def test_defaults_are_relative_to_project_and_balanced():
     assert config.PROJECT_ROOT == root
     assert config.DEFAULT_UPSCALE_MODE == "balanced"
     assert config.DEFAULT_DEVICE == "auto"
+    assert config.DEFAULT_TTS_RATE == "fast"
     assert root / "russian-dict.txt" == Settings().dict_path
     assert root / "model.pt" == Settings().tts_model_path
     assert root / "Worked" == Settings().worked_dir
     assert root / "tmp" == Settings().temp_dir
     assert Settings().upscale_mode == "balanced"
     assert Settings().device == "auto"
+    assert Settings().tts_rate == "fast"
 
 
 def test_local_app_data_and_logs_dir_from_env():
@@ -52,6 +59,7 @@ def test_valid_environment_overrides():
         ENV_MAX_STORAGE_MB: "750",
         ENV_MAX_TTS_CHARS: "5000",
         ENV_TTS_CHUNK_CHARS: "300",
+        ENV_TTS_RATE: "x-fast",
         ENV_UPSCALE_MAX_OUTPUT_MP: "2,5",
         ENV_BALANCED_SR_MAX_PIXELS: "12345",
         ENV_BALANCED_LANCZOS_MAX_PIXELS: "54321",
@@ -64,6 +72,7 @@ def test_valid_environment_overrides():
     assert settings.max_storage_mb == 750
     assert settings.max_tts_chars == 5000
     assert settings.tts_chunk_chars == 300
+    assert settings.tts_rate == "x-fast"
     assert settings.upscale_max_output_mp == 2.5
     assert settings.balanced_sr_max_pixels == 12345
     assert settings.balanced_lanczos_max_pixels == 54321
@@ -86,6 +95,7 @@ def test_invalid_values_fall_back_with_warning(caplog):
         ENV_MAX_STORAGE_MB: "1",
         ENV_MAX_TTS_CHARS: "abc",
         ENV_TTS_CHUNK_CHARS: "49",
+        ENV_TTS_RATE: "ludicrous",
         ENV_UPSCALE_MAX_OUTPUT_MP: "inf",
         ENV_BALANCED_SR_MAX_PIXELS: "-1",
         ENV_BALANCED_LANCZOS_MAX_PIXELS: "not-a-number",
@@ -99,11 +109,12 @@ def test_invalid_values_fall_back_with_warning(caplog):
     assert settings.max_storage_mb == 500
     assert settings.max_tts_chars == 6000
     assert settings.tts_chunk_chars == 350
+    assert settings.tts_rate == "fast"
     assert settings.upscale_max_output_mp == 4.0
     assert settings.balanced_sr_max_pixels == 90000
     assert settings.balanced_lanczos_max_pixels == 250000
     warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
-    assert len(warnings) == 10
+    assert len(warnings) == 11
 
 
 def test_chunk_limit_uses_validated_max_tts_chars():
@@ -131,3 +142,45 @@ def test_ensure_directories_creates_all_paths(tmp_path):
     for path in (settings.worked_dir, settings.temp_dir,
                  settings.local_app_data_dir, settings.logs_dir):
         assert path.is_dir()
+
+
+def test_tts_rate_preference_roundtrip(tmp_path):
+    local = tmp_path / "local"
+    assert load_tts_rate_preference(local) is None
+    assert not preferences_path(local).exists()
+
+    save_tts_rate_preference(local, "x-fast")
+    assert load_tts_rate_preference(local) == "x-fast"
+    path = preferences_path(local)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data == {"tts_rate": "x-fast"}
+
+    save_tts_rate_preference(local, "medium")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["tts_rate"] == "medium"
+
+
+def test_tts_rate_preference_keeps_other_keys_and_ignores_invalid_files(tmp_path, caplog):
+    local = tmp_path / "local"
+    local.mkdir()
+    path = local / "settings.json"
+    path.write_text('{"theme": "dark", "tts_rate": "bad"}', encoding="utf-8")
+    with caplog.at_level(logging.WARNING, logger="screenspeecher.config"):
+        assert load_tts_rate_preference(local) is None
+    assert any("invalid saved tts_rate" in record.getMessage() for record in caplog.records)
+
+    path.write_text('{"theme": "dark", "tts_rate": "fast"}', encoding="utf-8")
+    save_tts_rate_preference(local, "x-fast")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data == {"theme": "dark", "tts_rate": "x-fast"}
+
+    path.write_text("{not json", encoding="utf-8")
+    with caplog.at_level(logging.WARNING, logger="screenspeecher.config"):
+        assert load_tts_rate_preference(local) is None
+    save_tts_rate_preference(local, "medium")
+    assert json.loads(path.read_text(encoding="utf-8")) == {"tts_rate": "medium"}
+
+
+def test_tts_rate_preference_rejects_unknown_rate(tmp_path):
+    with pytest.raises(ValueError):
+        save_tts_rate_preference(tmp_path, "turbo")

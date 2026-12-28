@@ -300,8 +300,8 @@ class FakeRawModel:
     def __init__(self) -> None:
         self.calls = []
 
-    def apply_tts(self, *, text, speaker, sample_rate):
-        self.calls.append((text, speaker, sample_rate))
+    def apply_tts(self, *, text=None, ssml_text=None, speaker, sample_rate):
+        self.calls.append((text, ssml_text, speaker, sample_rate))
         return np.ones(8, dtype=np.float32)
 
 
@@ -309,7 +309,8 @@ def test_load_tts_uses_path_loader_and_wraps_model(tmp_path: Path) -> None:
     model_path = tmp_path / "model.pt"
     model_path.write_bytes(b"fake model")
     settings = replace(Settings(), tts_model_path=model_path,
-                       tts_sample_rate=48000, tts_speaker="kseniya")
+                       tts_sample_rate=48000, tts_speaker="kseniya",
+                       tts_rate="fast")
     raw = FakeRawModel()
     loaded_paths = []
 
@@ -320,9 +321,38 @@ def test_load_tts_uses_path_loader_and_wraps_model(tmp_path: Path) -> None:
     model = load_tts(settings, model_loader=loader)
     assert isinstance(model, TtsModel)
     assert loaded_paths == [model_path]
+    assert model.rate == "fast"
     audio = model.synthesize("Привет")
     assert audio.shape == (8,)
-    assert raw.calls == [("Привет", "kseniya", 48000)]
+    assert raw.calls == [(
+        None, '<speak><prosody rate="fast">Привет</prosody></speak>',
+        "kseniya", 48000,
+    )]
+
+
+def test_tts_model_uses_plain_text_for_medium_and_escapes_ssml() -> None:
+    raw = FakeRawModel()
+    model = TtsModel(raw, rate="medium")
+    model.synthesize("Привет & <мир>")
+    assert raw.calls[-1] == ("Привет & <мир>", None, "kseniya", 48000)
+
+    model.set_rate("x-fast")
+    model.synthesize("Привет & <мир>\x0b")
+    assert raw.calls[-1] == (
+        None,
+        '<speak><prosody rate="x-fast">Привет &amp; &lt;мир&gt;</prosody></speak>',
+        "kseniya",
+        48000,
+    )
+
+
+def test_tts_model_rejects_unknown_rate() -> None:
+    raw = FakeRawModel()
+    with pytest.raises(ValueError):
+        TtsModel(raw, rate="turbo")
+    model = TtsModel(raw, rate="medium")
+    with pytest.raises(ValueError):
+        model.set_rate("turbo")
 
 
 def test_load_tts_downloads_missing_model(tmp_path: Path) -> None:

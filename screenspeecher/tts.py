@@ -7,10 +7,15 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, List, Optional, Sequence, Tuple, Union
+from xml.sax.saxutils import escape as xml_escape
 
 import numpy as np
 
-from screenspeecher.config import Settings
+from screenspeecher.config import (
+    DEFAULT_TTS_RATE,
+    VALID_TTS_RATES,
+    Settings,
+)
 from screenspeecher.download import download_file
 
 logger = logging.getLogger(__name__)
@@ -20,6 +25,21 @@ SILERO_TTS_URL = "https://models.silero.ai/models/tts/ru/v4_ru.pt"
 _SENTENCE_BOUNDARY_RE = re.compile(r"(?<=[.!?…])\s+")
 _HAS_WORD_RE = re.compile(r"[0-9A-Za-zА-Яа-яЁё]")
 _TOKEN_RE = re.compile(r"\d+(?:[ \u00a0]\d+)+|\S+")
+_XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _check_tts_rate(rate: str) -> str:
+    if rate not in VALID_TTS_RATES:
+        raise ValueError(
+            f"Unsupported TTS rate {rate!r}; expected one of {VALID_TTS_RATES}"
+        )
+    return rate
+
+
+def _ssml_with_rate(text: str, rate: str) -> str:
+    """Wrap prepared text in Silero's SSML prosody tag for a faster voice."""
+    safe = xml_escape(_XML_ILLEGAL_RE.sub("", text))
+    return f'<speak><prosody rate="{rate}">{safe}</prosody></speak>'
 
 
 class TtsError(RuntimeError):
@@ -119,18 +139,35 @@ class TtsRunResult:
 
 
 class TtsModel:
-    """Thin wrapper over the pickled Silero model (CPU by default)."""
+    """Thin wrapper over the pickled Silero model (CPU by default).
+
+    Slow speech is not required here: supported rates are Silero's ``medium``
+    (normal), ``fast`` (about 1.2×) and ``x-fast`` (about 1.5×).  Faster rates
+    are passed as SSML ``prosody rate`` so the voice keeps its pitch; ``medium``
+    keeps the original plain-text call.
+    """
 
     def __init__(self, model: Any, *, sample_rate: int = 48000,
-                 speaker: str = "kseniya") -> None:
+                 speaker: str = "kseniya", rate: str = DEFAULT_TTS_RATE) -> None:
         self._model = model
         self.sample_rate = int(sample_rate)
         self.speaker = speaker
+        self.rate = _check_tts_rate(rate)
+
+    def set_rate(self, rate: str) -> None:
+        """Change the speaking rate used by subsequent chunks."""
+        self.rate = _check_tts_rate(rate)
 
     def synthesize(self, text: str) -> np.ndarray:
-        audio = self._model.apply_tts(
-            text=text, speaker=self.speaker, sample_rate=self.sample_rate
-        )
+        if self.rate == "medium":
+            audio = self._model.apply_tts(
+                text=text, speaker=self.speaker, sample_rate=self.sample_rate
+            )
+        else:
+            audio = self._model.apply_tts(
+                ssml_text=_ssml_with_rate(text, self.rate),
+                speaker=self.speaker, sample_rate=self.sample_rate,
+            )
         if hasattr(audio, "detach"):
             audio = audio.detach().cpu().numpy()
         else:
@@ -165,9 +202,9 @@ def load_tts(
         raw_model = loader(path)
     except Exception as exc:  # noqa: BLE001 - wrapped into a clear loader error
         raise TtsLoadError(f"Не удалось загрузить Silero TTS: {exc}") from exc
-    logger.info("Silero TTS loaded from %s", path)
+    logger.info("Silero TTS loaded from %s (rate=%s)", path, settings.tts_rate)
     return TtsModel(raw_model, sample_rate=settings.tts_sample_rate,
-                    speaker=settings.tts_speaker)
+                    speaker=settings.tts_speaker, rate=settings.tts_rate)
 
 
 class TtsPipeline:

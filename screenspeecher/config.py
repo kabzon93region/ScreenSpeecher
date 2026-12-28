@@ -1,12 +1,13 @@
 """Paths, modes and limits for ScreenSpeecher."""
 from __future__ import annotations
 
+import json
 import logging
 import math
 import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Mapping, Optional, Tuple, Union
+from typing import Dict, Mapping, Optional, Tuple, Union
 
 logger = logging.getLogger(__name__)
 
@@ -14,8 +15,11 @@ APP_NAME = "ScreenSpeecher"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 VALID_UPSCALE_MODES: Tuple[str, ...] = ("quality", "balanced", "fast")
 VALID_DEVICES: Tuple[str, ...] = ("auto", "cpu", "cuda")
+VALID_TTS_RATES: Tuple[str, ...] = ("medium", "fast", "x-fast")
 DEFAULT_UPSCALE_MODE = "balanced"
 DEFAULT_DEVICE = "auto"
+DEFAULT_TTS_RATE = "fast"
+PREFS_FILENAME = "settings.json"
 
 ENV_UPSCALE_MODE = "SCREENSPEECHER_UPSCALE_MODE"
 ENV_DEVICE = "SCREENSPEECHER_DEVICE"
@@ -24,6 +28,7 @@ ENV_RETENTION_DAYS = "SCREENSPEECHER_RETENTION_DAYS"
 ENV_MAX_STORAGE_MB = "SCREENSPEECHER_MAX_STORAGE_MB"
 ENV_MAX_TTS_CHARS = "SCREENSPEECHER_MAX_TTS_CHARS"
 ENV_TTS_CHUNK_CHARS = "SCREENSPEECHER_TTS_CHUNK_CHARS"
+ENV_TTS_RATE = "SCREENSPEECHER_TTS_RATE"
 ENV_UPSCALE_MAX_OUTPUT_MP = "SCREENSPEECHER_UPSCALE_MAX_OUTPUT_MP"
 ENV_BALANCED_SR_MAX_PIXELS = "SCREENSPEECHER_BALANCED_SR_MAX_PIXELS"
 ENV_BALANCED_LANCZOS_MAX_PIXELS = "SCREENSPEECHER_BALANCED_LANCZOS_MAX_PIXELS"
@@ -65,6 +70,7 @@ class Settings:
     ocr_recog_network: str = "standard"
     tts_speaker: str = "kseniya"
     tts_sample_rate: int = 48000
+    tts_rate: str = DEFAULT_TTS_RATE
     download_timeout_s: float = 60.0
     download_retries: int = 3
     ocr_load_attempts: int = 3
@@ -136,6 +142,78 @@ def _env_choice(env: Mapping[str, str], name: str, default: str,
     return default
 
 
+def preferences_path(local_app_data_dir: Union[str, Path]) -> Path:
+    """Return the JSON file used for small user preferences."""
+    return Path(local_app_data_dir) / PREFS_FILENAME
+
+
+def load_tts_rate_preference(local_app_data_dir: Union[str, Path]) -> Optional[str]:
+    """Read the saved speaking speed, returning ``None`` if it is absent/invalid."""
+    path = preferences_path(local_app_data_dir)
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        logger.warning("Cannot read preferences %s: %s", path, exc)
+        return None
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        logger.warning("Ignoring invalid preferences %s: %s", path, exc)
+        return None
+    if not isinstance(data, dict):
+        logger.warning("Ignoring invalid preferences %s: expected an object", path)
+        return None
+    rate = data.get("tts_rate")
+    if rate is None:
+        return None
+    if rate not in VALID_TTS_RATES:
+        logger.warning("Ignoring invalid saved tts_rate=%r in %s", rate, path)
+        return None
+    return str(rate)
+
+
+def save_tts_rate_preference(local_app_data_dir: Union[str, Path],
+                             rate: str) -> None:
+    """Persist ``rate`` atomically while keeping other preference keys."""
+    if rate not in VALID_TTS_RATES:
+        raise ValueError(f"Unsupported TTS rate: {rate!r}")
+    path = preferences_path(local_app_data_dir)
+    data: Dict[str, object] = {}
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        logger.warning("Cannot read preferences %s: %s; replacing", path, exc)
+    else:
+        try:
+            loaded = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            logger.warning("Invalid preferences %s: %s; replacing", path, exc)
+        else:
+            if isinstance(loaded, dict):
+                data = loaded
+            else:
+                logger.warning("Invalid preferences %s: expected an object; replacing", path)
+    data["tts_rate"] = rate
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_name(path.name + ".tmp")
+    try:
+        tmp_path.write_text(
+            json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+        )
+        tmp_path.replace(path)
+    except OSError:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError as cleanup_exc:
+            logger.warning("Cannot remove temporary preferences %s: %s",
+                           tmp_path, cleanup_exc)
+        raise
+
+
 def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
     """Build settings from defaults and optional environment overrides.
 
@@ -148,6 +226,7 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
     mode = _env_choice(values, ENV_UPSCALE_MODE, DEFAULT_UPSCALE_MODE,
                        VALID_UPSCALE_MODES)
     device = _env_choice(values, ENV_DEVICE, DEFAULT_DEVICE, VALID_DEVICES)
+    tts_rate = _env_choice(values, ENV_TTS_RATE, DEFAULT_TTS_RATE, VALID_TTS_RATES)
     max_tts_chars = _env_int(values, ENV_MAX_TTS_CHARS, defaults.max_tts_chars,
                              100, 100_000)
     chunk_chars = _env_int(values, ENV_TTS_CHUNK_CHARS, defaults.tts_chunk_chars,
@@ -158,6 +237,7 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
         logs_dir=local_dir / "logs",
         upscale_mode=mode,
         device=device,
+        tts_rate=tts_rate,
         upscale_max_output_mp=_env_float(
             values, ENV_UPSCALE_MAX_OUTPUT_MP, defaults.upscale_max_output_mp,
             0.25, 64.0,
@@ -183,5 +263,7 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
 
 __all__ = [
     "Settings", "load_settings", "PROJECT_ROOT", "VALID_UPSCALE_MODES",
-    "VALID_DEVICES", "DEFAULT_UPSCALE_MODE", "DEFAULT_DEVICE",
+    "VALID_DEVICES", "VALID_TTS_RATES", "DEFAULT_UPSCALE_MODE",
+    "DEFAULT_DEVICE", "DEFAULT_TTS_RATE", "PREFS_FILENAME",
+    "preferences_path", "load_tts_rate_preference", "save_tts_rate_preference",
 ]

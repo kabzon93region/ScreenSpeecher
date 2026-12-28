@@ -8,11 +8,13 @@ so a slow optional download never delays the first capture.
 from __future__ import annotations
 
 import gc
+import os
 import queue
 import sys
 import threading
 import time
 import tkinter as tk
+from dataclasses import replace
 from pathlib import Path
 from tkinter import messagebox
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple
@@ -23,7 +25,13 @@ from PIL import Image, ImageTk
 from screenspeecher import __version__
 from screenspeecher.audio import AudioPlayer
 from screenspeecher.capture import enable_dpi_awareness, normalize_selection, take_screenshot
-from screenspeecher.config import Settings, load_settings
+from screenspeecher.config import (
+    ENV_TTS_RATE,
+    Settings,
+    load_settings,
+    load_tts_rate_preference,
+    save_tts_rate_preference,
+)
 from screenspeecher.instance import SingleInstanceLock
 from screenspeecher.logging_setup import (
     install_exception_hooks,
@@ -52,9 +60,36 @@ from screenspeecher.upscale import UpscalePolicy, Upscaler
 from screenspeecher.worker import JobCancelled, JobContext, JobProgress, JobRunner
 
 WINDOW_TITLE = "ScreenSpeecher"
+WINDOW_WIDTH = 560
+WINDOW_HEIGHT = 130  # compact default; grows for wrapped status/detail text
+WINDOW_MAX_HEIGHT = 260
 HOTKEY = "ctrl+alt+x"
 CAPTURE_DELAY_MS = 150
 POLL_INTERVAL_MS = 50
+
+UI_BG = "#11161d"
+UI_BUTTON = "#212a35"
+UI_BUTTON_ACTIVE = "#2d3947"
+UI_BUTTON_DISABLED = "#182029"
+UI_TEXT = "#e6edf3"
+UI_MUTED = "#8b98a7"
+UI_DISABLED_TEXT = "#5f6d7c"
+UI_ACCENT = "#3b82f6"
+UI_ACCENT_ACTIVE = "#2563eb"
+UI_ERROR = "#ff7b72"
+UI_WARNING = "#e3b341"
+UI_FONT = ("Segoe UI", 9)
+UI_FONT_STATUS = ("Segoe UI", 10)
+UI_FONT_SMALL = ("Segoe UI", 8)
+
+TTS_RATE_CHOICES: Tuple[Tuple[str, str], ...] = (
+    ("medium", "Обычная"),
+    ("fast", "Быстрая"),
+    ("x-fast", "Очень быстрая"),
+)
+TTS_RATE_LABELS = dict(TTS_RATE_CHOICES)
+TTS_RATE_CODES = {label: code for code, label in TTS_RATE_CHOICES}
+
 COMPONENT_LABELS = {
     "textproc": "Текстовый процессор",
     "ocr": "Распознавание текста",
@@ -123,6 +158,38 @@ def _shorten(text: str, limit: int = 400) -> str:
     return text[: limit - 1] + "…"
 
 
+def _enable_dark_title_bar(root: tk.Tk) -> None:
+    """Ask Windows to use a dark title bar; cosmetic failures are ignored."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        root.update_idletasks()
+        user32 = ctypes.windll.user32
+        dwmapi = ctypes.windll.dwmapi
+        user32.GetParent.argtypes = [ctypes.c_void_p]
+        user32.GetParent.restype = ctypes.c_void_p
+        dwmapi.DwmSetWindowAttribute.argtypes = [
+            ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint,
+        ]
+        dwmapi.DwmSetWindowAttribute.restype = ctypes.c_long
+        hwnd = user32.GetParent(root.winfo_id())
+        if not hwnd:
+            logger.debug("Dark title bar skipped: top-level window is not created")
+            return
+        value = ctypes.c_int(1)
+        for attribute in (20, 19):
+            result = dwmapi.DwmSetWindowAttribute(
+                hwnd, attribute, ctypes.byref(value), ctypes.sizeof(value),
+            )
+            if result == 0:
+                return
+        logger.debug("Dark title bar was rejected by DwmSetWindowAttribute")
+    except Exception as exc:  # noqa: BLE001 - purely cosmetic Windows integration
+        logger.debug("Cannot enable dark title bar: {}", exc)
+
+
 class ScreenSpeecherApp:
     """Main window and controller."""
 
@@ -144,6 +211,7 @@ class ScreenSpeecherApp:
     ) -> None:
         self.root = root
         self.settings = settings
+        self._tts_rate = self._resolve_initial_tts_rate()
         self.log_path = Path(log_path) if log_path else None
         self.storage = storage or TaskStorage(
             settings.worked_dir, settings.temp_dir,
@@ -159,7 +227,7 @@ class ScreenSpeecherApp:
         self._loaders: Dict[str, Callable[[], Any]] = {
             "textproc": self._load_text_processor,
             "ocr": lambda: load_reader(self.settings),
-            "tts": lambda: load_tts(self.settings),
+            "tts": lambda: load_tts(replace(self.settings, tts_rate=self._tts_rate)),
         }
         if loaders:
             self._loaders.update(loaders)
@@ -181,6 +249,8 @@ class ScreenSpeecherApp:
         self._closing = False
 
         self._poll_after_id: Optional[str] = None
+        self._fit_after_id: Optional[str] = None
+        self._window_height = WINDOW_HEIGHT
         self._capture_after_id: Optional[str] = None
         self._sr_thread: Optional[threading.Thread] = None
         self._sr_loading = False
@@ -217,46 +287,100 @@ class ScreenSpeecherApp:
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
         self.root.title(WINDOW_TITLE)
-        self.root.geometry("600x235")
+        self.root.geometry(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}")
         self.root.resizable(False, False)
-        main = tk.Frame(self.root)
-        main.pack(fill=tk.BOTH, expand=True, padx=12, pady=10)
+        self.root.configure(bg=UI_BG)
+        self._button_kinds: Dict[tk.Button, str] = {}
+        main = tk.Frame(self.root, bg=UI_BG)
+        main.pack(fill=tk.BOTH, expand=True, padx=12, pady=8)
 
-        button_row = tk.Frame(main)
+        button_row = tk.Frame(main, bg=UI_BG)
         button_row.pack(fill=tk.X)
-        self.capture_button = tk.Button(
-            button_row, text="Вырезать область", width=18,
-            command=lambda: self.request_capture("button"),
+        self.capture_button = self._make_button(
+            button_row, "Вырезать область",
+            lambda: self.request_capture("button"), primary=True,
         )
-        self.stop_button = tk.Button(button_row, text="Стоп", command=self.stop_current)
-        self.pause_button = tk.Button(button_row, text="Пауза", command=self.toggle_pause)
-        self.replay_button = tk.Button(
-            button_row, text="Повторить звук", command=self.replay_audio,
+        self.stop_button = self._make_button(
+            button_row, "Стоп", self.stop_current,
+        )
+        self.pause_button = self._make_button(
+            button_row, "Пауза", self.toggle_pause,
+        )
+        self.replay_button = self._make_button(
+            button_row, "Повторить звук", self.replay_audio,
         )
         for index, button in enumerate(
             (self.capture_button, self.stop_button, self.pause_button, self.replay_button)
         ):
-            button.grid(row=0, column=index, padx=(0 if index == 0 else 5, 0), sticky="ew")
-        for index in range(4):
-            button_row.grid_columnconfigure(index, weight=1)
+            button.grid(
+                row=0, column=index, padx=(0 if index == 0 else 6, 0), sticky="ew",
+            )
+        button_row.grid_columnconfigure(0, weight=2, uniform="actions")
+        for index in range(1, 4):
+            button_row.grid_columnconfigure(index, weight=1, uniform="actions")
 
+        wrap = WINDOW_WIDTH - 40
         self.status_label = tk.Label(
-            main, text="", anchor="w", justify="left", wraplength=570,
-            font=("Segoe UI", 10),
+            main, text="", anchor="w", justify="left", wraplength=wrap,
+            font=UI_FONT_STATUS, bg=UI_BG, fg=UI_TEXT,
         )
-        self.status_label.pack(fill=tk.X, pady=(12, 2))
+        self.status_label.pack(fill=tk.X, pady=(8, 0))
         self.detail_label = tk.Label(
-            main, text="", anchor="w", justify="left", wraplength=570,
-            fg="#555555", font=("Segoe UI", 9),
+            main, text="", anchor="w", justify="left", wraplength=wrap,
+            fg=UI_MUTED, font=UI_FONT_SMALL, bg=UI_BG,
         )
-        self.detail_label.pack(fill=tk.X, pady=(0, 10))
+        self.detail_label.pack(fill=tk.X, pady=(0, 5))
 
-        bottom_row = tk.Frame(main)
+        bottom_row = tk.Frame(main, bg=UI_BG)
         bottom_row.pack(fill=tk.X)
-        self.retry_button = tk.Button(
-            bottom_row, text="Повторить загрузку", command=self.retry_loading,
+        speed_caption = tk.Label(
+            bottom_row, text="Скорость речи:", bg=UI_BG, fg=UI_MUTED,
+            font=UI_FONT_SMALL,
         )
-        self.retry_button.pack(side=tk.LEFT)
+        speed_caption.pack(side=tk.LEFT)
+        self.speed_var = tk.StringVar(
+            master=self.root, value=TTS_RATE_LABELS[self._tts_rate],
+        )
+        self.speed_menu = tk.OptionMenu(
+            bottom_row, self.speed_var, *TTS_RATE_LABELS.values(),
+            command=self._on_speed_label,
+        )
+        self.speed_menu.configure(
+            bg=UI_BUTTON, fg=UI_TEXT, activebackground=UI_BUTTON_ACTIVE,
+            activeforeground=UI_TEXT, disabledforeground=UI_DISABLED_TEXT,
+            relief=tk.FLAT, bd=0, highlightthickness=0, font=UI_FONT_SMALL,
+            padx=5, pady=1, indicatoron=True, direction="below",
+            cursor="hand2",
+        )
+        menu = self.speed_menu["menu"]
+        menu.configure(
+            tearoff=0, bg=UI_BUTTON, fg=UI_TEXT,
+            activebackground=UI_ACCENT, activeforeground="#ffffff",
+            font=UI_FONT_SMALL, bd=0,
+        )
+        self.speed_menu.pack(side=tk.LEFT, padx=(6, 0))
+        self.retry_button = self._make_button(
+            bottom_row, "Повторить загрузку", self.retry_loading,
+        )
+        self.retry_button.pack(side=tk.RIGHT)
+        _enable_dark_title_bar(self.root)
+        self.root.bind(
+            "<Map>", lambda _event: _enable_dark_title_bar(self.root), add="+",
+        )
+        self.root.after(50, lambda: _enable_dark_title_bar(self.root))
+
+    def _make_button(
+        self, parent: tk.Misc, text: str, command: Callable[[], None],
+        *, primary: bool = False,
+    ) -> tk.Button:
+        button = tk.Button(
+            parent, text=text, command=command, font=UI_FONT,
+            relief=tk.FLAT, bd=0, highlightthickness=0,
+            padx=8, pady=5, cursor="hand2",
+        )
+        self._button_kinds[button] = "primary" if primary else "secondary"
+        self._apply_button_style(button, enabled=False)
+        return button
 
     def _create_upscaler(self) -> Upscaler:
         policy = UpscalePolicy(
@@ -287,16 +411,107 @@ class ScreenSpeecherApp:
     # ------------------------------------------------------------------
     # Status, labels and controls (UI thread)
     # ------------------------------------------------------------------
+    def _resolve_initial_tts_rate(self) -> str:
+        if os.environ.get(ENV_TTS_RATE, "").strip():
+            rate = self.settings.tts_rate
+        else:
+            stored = load_tts_rate_preference(self.settings.local_app_data_dir)
+            rate = stored or self.settings.tts_rate
+        if rate not in TTS_RATE_LABELS:
+            logger.warning("Unknown TTS rate {!r}; using fast", rate)
+            return "fast"
+        return rate
+
+    def _queue_window_fit(self) -> None:
+        if self._closing or self._fit_after_id is not None:
+            return
+        try:
+            self._fit_after_id = self.root.after_idle(self._fit_window_height)
+        except tk.TclError:
+            self._fit_after_id = None
+
+    def _fit_window_height(self) -> None:
+        self._fit_after_id = None
+        if self._closing:
+            return
+        try:
+            self.root.update_idletasks()
+            requested = int(self.root.winfo_reqheight())
+        except tk.TclError:
+            return
+        if requested <= 0:
+            return
+        target = max(WINDOW_HEIGHT, min(WINDOW_MAX_HEIGHT, requested + 2))
+        if target == self._window_height:
+            return
+        try:
+            self.root.geometry(f"{WINDOW_WIDTH}x{target}")
+        except tk.TclError:
+            return
+        self._window_height = target
+
+    def _apply_button_style(self, button: tk.Button, enabled: bool) -> None:
+        kind = self._button_kinds.get(button, "secondary")
+        if not enabled:
+            background = UI_BUTTON_DISABLED
+            foreground = UI_DISABLED_TEXT
+            active_background = UI_BUTTON_DISABLED
+            active_foreground = UI_DISABLED_TEXT
+        elif kind == "primary":
+            background = UI_ACCENT
+            foreground = "#ffffff"
+            active_background = UI_ACCENT_ACTIVE
+            active_foreground = "#ffffff"
+        else:
+            background = UI_BUTTON
+            foreground = UI_TEXT
+            active_background = UI_BUTTON_ACTIVE
+            active_foreground = UI_TEXT
+        try:
+            button.config(
+                bg=background, fg=foreground,
+                activebackground=active_background,
+                activeforeground=active_foreground,
+                disabledforeground=foreground,
+            )
+        except tk.TclError:
+            pass
+
+    def _apply_tts_rate(self) -> None:
+        setter = getattr(self.tts_model, "set_rate", None)
+        if not callable(setter):
+            return
+        try:
+            setter(self._tts_rate)
+        except Exception as exc:  # noqa: BLE001 - UI must stay responsive
+            logger.warning("Cannot apply speech rate {}: {}", self._tts_rate, exc)
+
+    def _on_speed_label(self, label: str) -> None:
+        rate = TTS_RATE_CODES.get(label)
+        if rate is None:
+            logger.warning("Unknown speech rate label: {}", label)
+            return
+        if rate == self._tts_rate:
+            return
+        self._tts_rate = rate
+        self._apply_tts_rate()
+        try:
+            save_tts_rate_preference(self.settings.local_app_data_dir, rate)
+        except OSError as exc:
+            logger.warning("Cannot save speech rate preference: {}", exc)
+        logger.info("Speech rate selected: {} ({})", label, rate)
+
     def _show_status(self, text: str, kind: str = "info") -> None:
-        color = "#000000"
+        color = UI_TEXT
         if kind == "error":
-            color = "#b00020"
+            color = UI_ERROR
         elif kind == "warning":
-            color = "#8a4b00"
+            color = UI_WARNING
         try:
             self.status_label.config(text=text, fg=color)
         except tk.TclError:
             pass
+        self._queue_window_fit()
 
     def _notify(self, kind: str, title: str, message: str) -> None:
         try:
@@ -330,6 +545,7 @@ class ScreenSpeecherApp:
             self.detail_label.config(text="   |   ".join(parts))
         except tk.TclError:
             pass
+        self._queue_window_fit()
 
     def _set_button(self, button: tk.Button, enabled: bool,
                     text: Optional[str] = None) -> None:
@@ -337,6 +553,17 @@ class ScreenSpeecherApp:
             button.config(state=tk.NORMAL if enabled else tk.DISABLED)
             if text is not None and button.cget("text") != text:
                 button.config(text=text)
+        except tk.TclError:
+            pass
+        self._apply_button_style(button, enabled)
+
+    def _set_retry_visible(self, visible: bool) -> None:
+        try:
+            shown = bool(self.retry_button.winfo_manager())
+            if visible and not shown:
+                self.retry_button.pack(side=tk.RIGHT)
+            elif not visible and shown:
+                self.retry_button.pack_forget()
         except tk.TclError:
             pass
 
@@ -371,6 +598,8 @@ class ScreenSpeecherApp:
             and (pending_required or self._readiness.status("sr") is ComponentStatus.FAILED)
         )
         self._set_button(self.retry_button, retry_enabled)
+        self._set_retry_visible(retry_enabled)
+        self._queue_window_fit()
 
     # ------------------------------------------------------------------
     # State and hotkey
@@ -579,6 +808,7 @@ class ScreenSpeecherApp:
                 self._readiness.set_status(name, ComponentStatus.FAILED, str(error))
             elif error is None:
                 self._readiness.set_status(name, ComponentStatus.READY)
+        self._apply_tts_rate()
         self._update_detail_label()
         if self._readiness.is_ready():
             try:
