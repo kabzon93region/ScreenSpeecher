@@ -59,10 +59,11 @@
 - Python 3.13.14: `%LOCALAPPDATA%\Programs\Python\Python313\python.exe` — поставлен
   установщиком ScreenSpeecher из официального `python-3.13.14-amd64.exe`.
 - Окружение приложения: `%LOCALAPPDATA%\ScreenSpeecher\ScreenSpeecherRus`.
-  В нём 57 пакетов из `requirements.txt` (полный lock, включая транзитивные зависимости
+  В нём 59 пакетов из `requirements.txt` (полный lock, включая транзитивные зависимости
   и `setuptools`); установщик дополнительно ставит `wheel` для сборки `docopt`.
   Прототипный `requirements-py313.txt` после T016 удалён — источник истины теперь один:
-  корневой `requirements.txt`.
+  корневой `requirements.txt`. После T019 добавлены `pystray==0.19.5` и `six==1.17.0`
+  для значка в системном трее.
 - Ключевые версии: `torch==2.16.0+cpu`, `torchvision==0.29.2+cpu`,
   `easyocr==1.7.2`, `numpy==2.5.5`, `pillow==13.0.0`,
   `opencv-python-headless==5.1.0.95`, `ruaccent==2.0.0`,
@@ -70,7 +71,7 @@
   `pymorphy3-dicts-ru==2.4.417150.4580142`, `dawg2-python==0.9.0`,
   `loguru==0.8.0`, `num2words==0.5.14`, `psutil==7.2.2`,
   `sounddevice==0.5.6`, `soundfile==0.14.0`, `keyboard==0.13.5`,
-  `pyautogui==0.9.54`, `pytest==9.2.0`.
+  `pyautogui==0.9.54`, `pystray==0.19.5`, `six==1.17.0`, `pytest==9.2.0`.
 - Полный lock проверен установкой в отдельный пустой venv через обычный `pip`:
   понадобилась лишь предварительная установка build-tools (`pip setuptools==78.1.0 wheel`),
   затем `pip install --no-build-isolation -r requirements.txt`; `pip check` прошёл.

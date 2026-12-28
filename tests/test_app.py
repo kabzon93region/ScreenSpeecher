@@ -25,6 +25,7 @@ from screenspeecher.app import (
 from screenspeecher.config import ENV_TTS_RATE, Settings
 from screenspeecher.state import AppState, ComponentStatus, Readiness
 from screenspeecher.textproc import TextProcessor
+from screenspeecher.tray import ICON_PATH
 from screenspeecher.upscale import Plan, UpscaleOutcome
 from tests.helpers import FirstVowelStresser
 
@@ -56,6 +57,32 @@ class FakeHotkey:
     def press(self):
         assert self.callback is not None
         self.callback()
+
+
+class FakeTray:
+    """Tray double; the real pystray thread is never started in unit tests."""
+
+    def __init__(self, start_result=True):
+        self.start_result = start_result
+        self.started = False
+        self.stopped = False
+        self.start_calls = 0
+        self.stop_calls = 0
+        self.notifications = []
+
+    def start(self):
+        self.start_calls += 1
+        if self.start_result:
+            self.started = True
+        return self.start_result
+
+    def stop(self):
+        self.stop_calls += 1
+        self.stopped = True
+        self.started = False
+
+    def notify(self, message, title=None):
+        self.notifications.append((title, message))
 
 
 class FakeAudio:
@@ -223,7 +250,8 @@ def root():
 
 
 def _make_app(root, settings, *, loaders=None, upscaler=None, audio=None,
-              hotkey=None, notifier=None, start_loading=True):
+              hotkey=None, notifier=None, tray=None, enable_tray=False,
+              start_loading=True):
     notifications = []
     if notifier is None:
         def notify(kind, title, message):
@@ -237,6 +265,8 @@ def _make_app(root, settings, *, loaders=None, upscaler=None, audio=None,
         audio=audio if audio is not None else FakeAudio(),
         hotkey_backend=hotkey if hotkey is not None else FakeHotkey(),
         notifier=notify,
+        tray=tray,
+        enable_tray=enable_tray,
         start_loading=start_loading,
     )
     return app, notifications
@@ -650,5 +680,374 @@ def test_legacy_very_fast_preference_falls_back_to_fast(root, tmp_path, monkeypa
     try:
         assert app._tts_rate == "fast"
         assert app.speed_var.get() == TTS_RATE_LABELS["fast"]
+    finally:
+        app.close()
+
+
+def test_icon_assets_are_packaged_with_the_app():
+    assert ICON_PATH.is_file()
+    assert ICON_PATH.suffix == ".ico"
+    assert ICON_PATH.with_suffix(".png").is_file()
+
+
+def test_window_icon_is_applied(root, tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        root, "iconbitmap", lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+    app, _ = _make_app(root, _settings(tmp_path), start_loading=False)
+    try:
+        assert calls == [((str(ICON_PATH),), {})]
+    finally:
+        app.close()
+
+
+def test_tray_icon_starts_and_stops_with_app(root, tmp_path):
+    tray = FakeTray()
+    app, _ = _make_app(
+        root, _settings(tmp_path), tray=tray, enable_tray=True,
+    )
+    try:
+        assert tray.started
+        assert app._tray_started
+        assert app._tray is tray
+        assert _wait_for(root, lambda: app._state.state is AppState.IDLE)
+        app.close()
+        assert tray.stopped
+        assert not app._tray_started
+    finally:
+        app.close()
+
+
+def test_tray_toggle_hides_and_restores_window(root, tmp_path, monkeypatch):
+    state = {"value": "normal"}
+    calls = []
+
+    def fake_withdraw():
+        calls.append("withdraw")
+        state["value"] = "withdrawn"
+
+    def fake_deiconify():
+        calls.append("deiconify")
+        state["value"] = "normal"
+
+    monkeypatch.setattr(root, "state", lambda: state["value"])
+    monkeypatch.setattr(root, "withdraw", fake_withdraw)
+    monkeypatch.setattr(root, "deiconify", fake_deiconify)
+    monkeypatch.setattr(root, "lift", lambda: calls.append("lift"))
+    monkeypatch.setattr(root, "focus_force", lambda: calls.append("focus"))
+    tray = FakeTray()
+    app, _ = _make_app(
+        root, _settings(tmp_path), tray=tray, enable_tray=True, start_loading=False,
+    )
+    try:
+        app._on_tray_toggle()
+        app._drain_ui_events()
+        assert app._hidden_in_tray
+        assert state["value"] == "withdrawn"
+        assert calls == ["withdraw"]
+
+        app._on_tray_toggle()
+        app._drain_ui_events()
+        assert not app._hidden_in_tray
+        assert state["value"] == "normal"
+        assert calls == ["withdraw", "deiconify", "lift", "focus"]
+    finally:
+        app.close()
+
+
+def test_minimize_event_hides_window_when_tray_is_available(
+    root, tmp_path, monkeypatch,
+):
+    calls = []
+    monkeypatch.setattr(root, "state", lambda: "iconic")
+    monkeypatch.setattr(root, "withdraw", lambda: calls.append("withdraw"))
+    app, _ = _make_app(
+        root, _settings(tmp_path), tray=FakeTray(), enable_tray=True,
+        start_loading=False,
+    )
+    try:
+        app._on_root_unmap(None)
+        assert app._hidden_in_tray
+        assert calls == ["withdraw"]
+    finally:
+        app.close()
+
+
+def test_minimize_event_without_tray_keeps_taskbar_window(
+    root, tmp_path, monkeypatch,
+):
+    calls = []
+    monkeypatch.setattr(root, "state", lambda: "iconic")
+    monkeypatch.setattr(root, "withdraw", lambda: calls.append("withdraw"))
+    app, _ = _make_app(root, _settings(tmp_path), start_loading=False)
+    try:
+        assert not app._tray_started
+        app._on_root_unmap(None)
+        assert not app._hidden_in_tray
+        assert calls == []
+    finally:
+        app.close()
+
+
+def test_tray_start_failure_leaves_normal_minimize_behavior(
+    root, tmp_path, monkeypatch,
+):
+    tray = FakeTray(start_result=False)
+    calls = []
+    monkeypatch.setattr(root, "state", lambda: "iconic")
+    monkeypatch.setattr(root, "withdraw", lambda: calls.append("withdraw"))
+    app, _ = _make_app(
+        root, _settings(tmp_path), tray=tray, enable_tray=True, start_loading=False,
+    )
+    try:
+        assert not app._tray_started
+        app._on_root_unmap(None)
+        assert not app._hidden_in_tray
+        assert calls == []
+    finally:
+        app.close()
+    assert tray.stopped
+
+
+def test_hotkey_in_tray_restores_previous_window_not_main_window(
+    root, tmp_path, monkeypatch,
+):
+    hotkey = FakeHotkey()
+    tray = FakeTray()
+    app, _ = _make_app(
+        root, _settings(tmp_path), hotkey=hotkey, tray=tray, enable_tray=True,
+    )
+    restored = []
+    deiconified = []
+    monkeypatch.setattr("screenspeecher.app.get_foreground_window", lambda: 4242)
+    monkeypatch.setattr("screenspeecher.app.get_window_handle", lambda _root: 1111)
+    monkeypatch.setattr(
+        "screenspeecher.app.restore_foreground_window",
+        lambda hwnd: restored.append(hwnd) or True,
+    )
+    monkeypatch.setattr(root, "deiconify", lambda: deiconified.append(True))
+    try:
+        assert _wait_for(root, lambda: app._state.state is AppState.IDLE)
+        app._hidden_in_tray = True
+        hotkey.press()
+        app._drain_ui_events()
+        assert app._state.state is AppState.SELECTING
+        assert app._restore_window_after_selection is False
+        assert app._previous_foreground_hwnd == 4242
+        assert app._selection_window_context
+        assert app._capture_after_id is not None
+        root.after_cancel(app._capture_after_id)
+        app._capture_after_id = None
+        app._cancel_selection()
+
+        assert app._state.state is AppState.IDLE
+        assert app._hidden_in_tray is True
+        assert app._restore_window_after_selection is False
+        assert restored == [4242]
+        assert deiconified == []
+    finally:
+        app.close()
+
+
+def test_button_capture_restores_visible_main_window(
+    root, tmp_path, monkeypatch,
+):
+    state = {"value": "normal"}
+    calls = []
+    tray = FakeTray()
+    app, _ = _make_app(
+        root, _settings(tmp_path), tray=tray, enable_tray=True,
+    )
+    restored = []
+    monkeypatch.setattr(root, "state", lambda: state["value"])
+
+    def fake_withdraw():
+        calls.append("withdraw")
+        state["value"] = "withdrawn"
+
+    def fake_deiconify():
+        calls.append("deiconify")
+        state["value"] = "normal"
+
+    monkeypatch.setattr(root, "withdraw", fake_withdraw)
+    monkeypatch.setattr(root, "deiconify", fake_deiconify)
+    monkeypatch.setattr(root, "lift", lambda: calls.append("lift"))
+    monkeypatch.setattr(root, "focus_force", lambda: calls.append("focus"))
+    monkeypatch.setattr("screenspeecher.app.get_foreground_window", lambda: 1111)
+    monkeypatch.setattr("screenspeecher.app.get_window_handle", lambda _root: 1111)
+    monkeypatch.setattr(
+        "screenspeecher.app.restore_foreground_window",
+        lambda hwnd: restored.append(hwnd) or True,
+    )
+    try:
+        assert _wait_for(root, lambda: app._state.state is AppState.IDLE)
+        app.request_capture("button")
+        assert app._state.state is AppState.SELECTING
+        assert app._restore_window_after_selection is True
+        assert state["value"] == "withdrawn"
+        assert app._capture_after_id is not None
+        root.after_cancel(app._capture_after_id)
+        app._capture_after_id = None
+        app._cancel_selection()
+
+        assert state["value"] == "normal"
+        assert calls == ["withdraw", "deiconify", "lift", "focus"]
+        assert restored == []
+        assert not app._hidden_in_tray
+    finally:
+        app.close()
+
+
+def test_hotkey_capture_without_tray_restores_visible_window(
+    root, tmp_path, monkeypatch,
+):
+    state = {"value": "normal"}
+    calls = []
+    app, _ = _make_app(root, _settings(tmp_path), start_loading=False)
+    restored = []
+    monkeypatch.setattr(root, "state", lambda: state["value"])
+    monkeypatch.setattr(
+        root, "withdraw",
+        lambda: (calls.append("withdraw"), state.update(value="withdrawn")),
+    )
+    monkeypatch.setattr(
+        root, "deiconify",
+        lambda: (calls.append("deiconify"), state.update(value="normal")),
+    )
+    monkeypatch.setattr(root, "lift", lambda: calls.append("lift"))
+    monkeypatch.setattr(root, "focus_force", lambda: calls.append("focus"))
+    monkeypatch.setattr("screenspeecher.app.get_foreground_window", lambda: 999)
+    monkeypatch.setattr("screenspeecher.app.get_window_handle", lambda _root: 1111)
+    monkeypatch.setattr(
+        "screenspeecher.app.restore_foreground_window",
+        lambda hwnd: restored.append(hwnd) or True,
+    )
+    try:
+        app._set_state(AppState.IDLE)
+        app._pending_capture_source = "hotkey"
+        app._start_selection()
+        assert app._restore_window_after_selection is True
+        root.after_cancel(app._capture_after_id)
+        app._capture_after_id = None
+        app._cancel_selection()
+        assert state["value"] == "normal"
+        assert calls == ["withdraw", "deiconify", "lift", "focus"]
+        assert restored == []
+    finally:
+        app.close()
+
+
+def test_hotkey_capture_while_minimized_without_tray_keeps_taskbar_state(
+    root, tmp_path, monkeypatch,
+):
+    calls = []
+    app, _ = _make_app(root, _settings(tmp_path), start_loading=False)
+    restored = []
+    monkeypatch.setattr(root, "state", lambda: "iconic")
+    monkeypatch.setattr(root, "withdraw", lambda: calls.append("withdraw"))
+    monkeypatch.setattr(root, "deiconify", lambda: calls.append("deiconify"))
+    monkeypatch.setattr("screenspeecher.app.get_foreground_window", lambda: 999)
+    monkeypatch.setattr("screenspeecher.app.get_window_handle", lambda _root: 1111)
+    monkeypatch.setattr(
+        "screenspeecher.app.restore_foreground_window",
+        lambda hwnd: restored.append(hwnd) or True,
+    )
+    try:
+        app._set_state(AppState.IDLE)
+        app._pending_capture_source = "hotkey"
+        app._start_selection()
+        assert app._restore_window_after_selection is False
+        assert calls == []
+        root.after_cancel(app._capture_after_id)
+        app._capture_after_id = None
+        app._cancel_selection()
+        assert calls == []
+        assert restored == [999]
+    finally:
+        app.close()
+
+
+def test_hotkey_capture_from_background_hides_visible_main_window(
+    root, tmp_path, monkeypatch,
+):
+    state = {"value": "normal"}
+    calls = []
+    restored = []
+    app, _ = _make_app(
+        root, _settings(tmp_path), tray=FakeTray(), enable_tray=True,
+        start_loading=False,
+    )
+    monkeypatch.setattr(root, "state", lambda: state["value"])
+
+    def fake_withdraw():
+        calls.append("withdraw")
+        state["value"] = "withdrawn"
+
+    monkeypatch.setattr(root, "withdraw", fake_withdraw)
+    monkeypatch.setattr(
+        root, "deiconify", lambda: calls.append("deiconify"),
+    )
+    monkeypatch.setattr(root, "lift", lambda: calls.append("lift"))
+    monkeypatch.setattr(root, "focus_force", lambda: calls.append("focus"))
+    monkeypatch.setattr("screenspeecher.app.get_foreground_window", lambda: 777)
+    monkeypatch.setattr("screenspeecher.app.get_window_handle", lambda _root: 1111)
+    monkeypatch.setattr(
+        "screenspeecher.app.restore_foreground_window",
+        lambda hwnd: restored.append(hwnd) or True,
+    )
+    try:
+        app._set_state(AppState.IDLE)
+        app._pending_capture_source = "hotkey"
+        app._start_selection()
+        assert app._restore_window_after_selection is False
+        assert state["value"] == "withdrawn"
+        root.after_cancel(app._capture_after_id)
+        app._capture_after_id = None
+        app._cancel_selection()
+
+        assert state["value"] == "withdrawn"
+        assert app._hidden_in_tray is True
+        assert restored == [777]
+        assert calls == ["withdraw"]
+    finally:
+        app.close()
+
+
+def test_hidden_tray_notifications_use_tray_and_skip_dialogs(
+    root, tmp_path,
+):
+    tray = FakeTray()
+    app, notifications = _make_app(
+        root, _settings(tmp_path), tray=tray, enable_tray=True,
+        start_loading=False,
+    )
+    try:
+        app._hidden_in_tray = True
+        app._notify("error", "Ошибка", "Подробности")
+        assert tray.notifications == [("Ошибка", "Подробности")]
+        assert notifications == []
+
+        app._hidden_in_tray = False
+        app._notify("info", "Результат", "Готово")
+        assert notifications == [("info", "Результат", "Готово")]
+        assert len(tray.notifications) == 1
+    finally:
+        app.close()
+
+
+def test_tray_quit_event_closes_app(root, tmp_path):
+    tray = FakeTray()
+    hotkey = FakeHotkey()
+    app, _ = _make_app(
+        root, _settings(tmp_path), hotkey=hotkey, tray=tray, enable_tray=True,
+    )
+    try:
+        assert _wait_for(root, lambda: app._state.state is AppState.IDLE)
+        app._on_tray_quit()
+        app._drain_ui_events()
+        assert app._closing
+        assert tray.stopped
+        assert hotkey.removed == [1]
     finally:
         app.close()

@@ -379,7 +379,8 @@ sys.path.insert(0, root)
 modules = [
     'tkinter', 'pyautogui', 'easyocr', 'soundfile', 'torch', 'torchvision',
     'keyboard', 'PIL', 'loguru', 'num2words', 'sounddevice', 'cv2', 'numpy',
-    'ruaccent', 'onnxruntime', 'razdel', 'pymorphy3', 'psutil', 'pytest',
+    'ruaccent', 'onnxruntime', 'razdel', 'pymorphy3', 'psutil', 'pystray',
+    'pytest',
 ]
 failed = []
 for name in modules:

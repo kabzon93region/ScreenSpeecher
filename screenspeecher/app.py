@@ -50,6 +50,7 @@ from screenspeecher.state import (
 )
 from screenspeecher.storage import TaskStorage
 from screenspeecher.textproc import create_text_processor
+from screenspeecher.tray import ICON_PATH, TrayController
 from screenspeecher.tts import (
     TtsCancelled,
     TtsError,
@@ -57,6 +58,11 @@ from screenspeecher.tts import (
     load_tts,
 )
 from screenspeecher.upscale import UpscalePolicy, Upscaler
+from screenspeecher.winfocus import (
+    get_foreground_window,
+    get_window_handle,
+    restore_foreground_window,
+)
 from screenspeecher.worker import JobCancelled, JobContext, JobProgress, JobRunner
 
 WINDOW_TITLE = "ScreenSpeecher"
@@ -206,6 +212,8 @@ class ScreenSpeecherApp:
         sr_loader: Optional[Callable[[], None]] = None,
         hotkey_backend: Optional[Any] = None,
         notifier: Optional[Callable[[str, str, str], None]] = None,
+        tray: Optional[Any] = None,
+        enable_tray: bool = False,
         start_loading: bool = True,
     ) -> None:
         self.root = root
@@ -269,9 +277,20 @@ class ScreenSpeecherApp:
         self._selection_rect: Any = None
         self._last_audio_path: Optional[str] = None
 
+        self._tray = tray
+        self._tray_started = False
+        self._hidden_in_tray = False
+        self._pending_capture_source = "button"
+        self._selection_window_context = False
+        self._selection_hide_main_window = False
+        self._restore_window_after_selection = False
+        self._previous_foreground_hwnd = 0
+
         self._build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.report_callback_exception = tk_exception_handler
+        if enable_tray:
+            self._start_tray()
 
         self._register_hotkey()
         self._show_status("Загрузка моделей…")
@@ -289,6 +308,7 @@ class ScreenSpeecherApp:
         self.root.geometry(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}")
         self.root.resizable(False, False)
         self.root.configure(bg=UI_BG)
+        self._apply_window_icon()
         self._button_kinds: Dict[tk.Button, str] = {}
         main = tk.Frame(self.root, bg=UI_BG)
         main.pack(fill=tk.BOTH, expand=True, padx=12, pady=8)
@@ -366,7 +386,18 @@ class ScreenSpeecherApp:
         self.root.bind(
             "<Map>", lambda _event: _enable_dark_title_bar(self.root), add="+",
         )
+        self.root.bind("<Map>", self._on_root_map, add="+")
+        self.root.bind("<Unmap>", self._on_root_unmap, add="+")
         self.root.after(50, lambda: _enable_dark_title_bar(self.root))
+
+    def _apply_window_icon(self) -> None:
+        try:
+            if not ICON_PATH.is_file():
+                logger.warning("Window icon file not found: {}", ICON_PATH)
+                return
+            self.root.iconbitmap(str(ICON_PATH))
+        except Exception as exc:  # noqa: BLE001 - icon is cosmetic
+            logger.warning("Cannot set window icon {}: {}", ICON_PATH, exc)
 
     def _make_button(
         self, parent: tk.Misc, text: str, command: Callable[[], None],
@@ -513,6 +544,14 @@ class ScreenSpeecherApp:
         self._queue_window_fit()
 
     def _notify(self, kind: str, title: str, message: str) -> None:
+        if self._hidden_in_tray and self._tray_started and self._tray is not None:
+            try:
+                self._tray.notify(message, title)
+            except Exception as exc:  # noqa: BLE001 - notifications must not crash the UI
+                logger.warning("Tray notification failed ({}): {}", title, exc)
+            else:
+                logger.info("Tray notification: {} ({})", title, kind)
+            return
         try:
             self._notifier(kind, title, message)
         except Exception as exc:  # noqa: BLE001 - notifications must not crash the UI
@@ -636,14 +675,122 @@ class ScreenSpeecherApp:
         # Runs on the keyboard thread: no Tk calls here, only enqueue.
         self._ui_events.put("capture")
 
+    def _on_tray_toggle(self) -> None:
+        # Runs on pystray's thread: enqueue only.
+        self._ui_events.put("tray_toggle")
+
+    def _on_tray_quit(self) -> None:
+        # Runs on pystray's thread: enqueue only.
+        self._ui_events.put("tray_quit")
+
     def _drain_ui_events(self) -> None:
-        while True:
+        while not self._closing:
             try:
                 event = self._ui_events.get_nowait()
             except queue.Empty:
                 break
             if event == "capture":
                 self.request_capture("hotkey")
+            elif event == "tray_toggle":
+                self._toggle_window_from_tray()
+            elif event == "tray_quit":
+                self.close()
+                break
+
+    def _start_tray(self) -> None:
+        tray = self._tray
+        if tray is None:
+            tray = TrayController(
+                ICON_PATH,
+                title=WINDOW_TITLE,
+                on_toggle=self._on_tray_toggle,
+                on_quit=self._on_tray_quit,
+            )
+            self._tray = tray
+        try:
+            started = bool(tray.start())
+        except Exception as exc:  # noqa: BLE001 - optional desktop integration
+            logger.warning("Tray icon start failed: {}", exc)
+            started = False
+        if started:
+            self._tray_started = True
+            logger.info("Tray icon ready")
+        else:
+            self._tray_started = False
+            logger.warning(
+                "Tray icon unavailable; minimizing keeps the window in the taskbar"
+            )
+
+    def _stop_tray(self) -> None:
+        self._tray_started = False
+        tray = self._tray
+        if tray is None:
+            return
+        try:
+            tray.stop()
+        except Exception as exc:  # noqa: BLE001 - cleanup best effort
+            logger.warning("Cannot stop tray icon: {}", exc)
+
+    def _on_root_map(self, _event: Any = None) -> None:
+        if self._closing or not self._hidden_in_tray:
+            return
+        try:
+            state = str(self.root.state())
+        except tk.TclError:
+            return
+        if state not in {"withdrawn", "iconic"}:
+            self._hidden_in_tray = False
+            logger.info("Window shown from tray")
+
+    def _on_root_unmap(self, _event: Any = None) -> None:
+        if self._closing or self._hidden_in_tray or not self._tray_started:
+            return
+        try:
+            state = str(self.root.state())
+        except tk.TclError:
+            return
+        if state != "iconic":
+            return
+        self._hide_window_to_tray()
+
+    def _hide_window_to_tray(self) -> None:
+        if self._closing:
+            return
+        try:
+            self.root.withdraw()
+        except tk.TclError as exc:
+            logger.warning("Cannot hide window to tray: {}", exc)
+            return
+        self._hidden_in_tray = True
+        logger.info("Window minimized to tray")
+
+    def _show_window(self) -> None:
+        if self._closing:
+            return
+        try:
+            self.root.deiconify()
+            self.root.lift()
+            self.root.focus_force()
+        except tk.TclError as exc:
+            logger.warning("Cannot show window from tray: {}", exc)
+            return
+        self._hidden_in_tray = False
+        logger.info("Window shown from tray")
+
+    def _toggle_window_from_tray(self) -> None:
+        if self._closing:
+            return
+        if self._state.state is AppState.SELECTING:
+            logger.info("Tray window toggle ignored during selection")
+            return
+        try:
+            state = str(self.root.state())
+        except tk.TclError:
+            return
+        if self._hidden_in_tray or state in {"withdrawn", "iconic"}:
+            self._show_window()
+        else:
+            self._hide_window_to_tray()
 
     # ------------------------------------------------------------------
     # Loading
@@ -1135,17 +1282,46 @@ class ScreenSpeecherApp:
             # callbacks, cancel the job and stop sound before selecting anew.
             self._cancel_active_job(invalidate=True)
             self.audio.stop()
+        self._pending_capture_source = source
         self._start_selection()
 
+    def _remember_capture_window_context(self, source: str) -> None:
+        """Remember which window should be restored after the overlay closes."""
+        try:
+            state = str(self.root.state())
+        except tk.TclError:
+            state = "withdrawn"
+        visible = not self._hidden_in_tray and state not in {"withdrawn", "iconic"}
+        foreground = get_foreground_window()
+        main_handle = get_window_handle(self.root)
+        app_active = bool(main_handle and foreground == main_handle)
+        restore_window = bool(
+            visible and (source == "button" or app_active or not self._tray_started)
+        )
+        # A minimized window without a tray icon already stays off-screen; do
+        # not withdraw it or it would lose its taskbar button with no way back.
+        hide_main = not (not self._tray_started and state == "iconic")
+        self._previous_foreground_hwnd = foreground
+        self._restore_window_after_selection = restore_window
+        self._selection_hide_main_window = hide_main
+        self._selection_window_context = True
+        logger.info(
+            "Capture window context: source={} visible={} active={} tray={} restore={} hide={}",
+            source, visible, app_active, self._tray_started, restore_window, hide_main,
+        )
+
     def _start_selection(self) -> None:
+        source = self._pending_capture_source
+        self._pending_capture_source = "button"
         try:
             self._set_state(AppState.SELECTING)
         except (InvalidTransitionError, RuntimeError):
             logger.exception("Cannot enter SELECTING state")
             return
+        self._remember_capture_window_context(source)
         self._show_status("Выделите область на экране. Esc — отмена.")
         self._refresh_ui()
-        logger.info("Selection started")
+        logger.info("Selection started (source={})", source)
         if self._capture_after_id is not None:
             try:
                 self.root.after_cancel(self._capture_after_id)
@@ -1153,7 +1329,8 @@ class ScreenSpeecherApp:
                 pass
             self._capture_after_id = None
         try:
-            self.root.withdraw()
+            if self._selection_hide_main_window:
+                self.root.withdraw()
             self.root.update_idletasks()
         except tk.TclError as exc:
             logger.exception("Cannot hide main window: {}", exc)
@@ -1384,12 +1561,39 @@ class ScreenSpeecherApp:
                 overlay.destroy()
             except tk.TclError:
                 pass
-        if not self._closing:
+        context_valid = self._selection_window_context
+        self._selection_window_context = False
+        restore_window = (
+            self._restore_window_after_selection if context_valid else True
+        )
+        previous_foreground = self._previous_foreground_hwnd
+        self._restore_window_after_selection = False
+        self._selection_hide_main_window = False
+        self._previous_foreground_hwnd = 0
+        if self._closing:
+            return
+        try:
+            self.root.config(cursor="")
+        except tk.TclError:
+            pass
+        if restore_window:
             try:
-                self.root.config(cursor="")
                 self.root.deiconify()
+                self.root.lift()
+                self.root.focus_force()
             except tk.TclError:
                 pass
+            else:
+                self._hidden_in_tray = False
+            return
+        if self._tray_started:
+            self._hidden_in_tray = True
+        if context_valid and previous_foreground:
+            if not restore_foreground_window(previous_foreground):
+                logger.debug(
+                    "Cannot restore foreground window after selection; hwnd={}",
+                    previous_foreground,
+                )
 
     def stop_current(self) -> None:
         if self._closing:
@@ -1473,6 +1677,8 @@ class ScreenSpeecherApp:
         try:
             self.runner.process_events()
             self._drain_ui_events()
+            if self._closing:
+                return
             self._drain_sr_results()
             self._check_audio_state()
             self._refresh_ui()
@@ -1543,6 +1749,7 @@ class ScreenSpeecherApp:
         except Exception as exc:  # noqa: BLE001
             logger.warning("Cannot stop audio on close: {}", exc)
         self._unregister_hotkey()
+        self._stop_tray()
         try:
             stopped = self.runner.shutdown(wait=True, timeout=5.0)
             if not stopped:
@@ -1571,7 +1778,7 @@ def _show_already_running() -> None:
         root.withdraw()
         messagebox.showinfo(
             WINDOW_TITLE,
-            "ScreenSpeecher уже запущен. Закройте окно первой программы.",
+            "ScreenSpeecher уже запущен. Его значок находится в трее.",
         )
         root.destroy()
     except Exception as exc:  # noqa: BLE001 - fall back to the console if present
@@ -1605,7 +1812,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             __version__, sys.executable, log_path,
         )
         root = tk.Tk()
-        app = ScreenSpeecherApp(root, settings, log_path=log_path)
+        app = ScreenSpeecherApp(
+            root, settings, log_path=log_path, enable_tray=True,
+        )
         root.mainloop()
         return 0
     except Exception:
