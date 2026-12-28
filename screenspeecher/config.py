@@ -16,9 +16,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 VALID_UPSCALE_MODES: Tuple[str, ...] = ("quality", "balanced", "fast")
 VALID_DEVICES: Tuple[str, ...] = ("auto", "cpu", "cuda")
 VALID_TTS_RATES: Tuple[str, ...] = ("medium", "fast")
+VALID_TTS_SPEAKERS: Tuple[str, ...] = (
+    "xenia", "kseniya", "baya", "aidar", "eugene",
+)
 DEFAULT_UPSCALE_MODE = "balanced"
 DEFAULT_DEVICE = "auto"
 DEFAULT_TTS_RATE = "fast"
+DEFAULT_TTS_SPEAKER = "xenia"
 PREFS_FILENAME = "settings.json"
 
 ENV_UPSCALE_MODE = "SCREENSPEECHER_UPSCALE_MODE"
@@ -68,7 +72,7 @@ class Settings:
     ocr_langs: Tuple[str, ...] = ("ru", "en")
     ocr_detect_network: str = "craft"
     ocr_recog_network: str = "standard"
-    tts_speaker: str = "kseniya"
+    tts_speaker: str = DEFAULT_TTS_SPEAKER
     tts_sample_rate: int = 48000
     tts_rate: str = DEFAULT_TTS_RATE
     download_timeout_s: float = 60.0
@@ -147,8 +151,8 @@ def preferences_path(local_app_data_dir: Union[str, Path]) -> Path:
     return Path(local_app_data_dir) / PREFS_FILENAME
 
 
-def load_tts_rate_preference(local_app_data_dir: Union[str, Path]) -> Optional[str]:
-    """Read the saved speaking speed, returning ``None`` if it is absent/invalid."""
+def _load_tts_preference(local_app_data_dir: Union[str, Path], key: str,
+                         allowed: Tuple[str, ...]) -> Optional[str]:
     path = preferences_path(local_app_data_dir)
     try:
         raw = path.read_text(encoding="utf-8")
@@ -165,20 +169,20 @@ def load_tts_rate_preference(local_app_data_dir: Union[str, Path]) -> Optional[s
     if not isinstance(data, dict):
         logger.warning("Ignoring invalid preferences %s: expected an object", path)
         return None
-    rate = data.get("tts_rate")
-    if rate is None:
+    value = data.get(key)
+    if value is None:
         return None
-    if rate not in VALID_TTS_RATES:
-        logger.warning("Ignoring invalid saved tts_rate=%r in %s", rate, path)
+    if value not in allowed:
+        logger.warning("Ignoring invalid saved %s=%r in %s", key, value, path)
         return None
-    return str(rate)
+    return str(value)
 
 
-def save_tts_rate_preference(local_app_data_dir: Union[str, Path],
-                             rate: str) -> None:
-    """Persist ``rate`` atomically while keeping other preference keys."""
-    if rate not in VALID_TTS_RATES:
-        raise ValueError(f"Unsupported TTS rate: {rate!r}")
+def _save_tts_preference(local_app_data_dir: Union[str, Path], key: str,
+                         value: str, allowed: Tuple[str, ...],
+                         label: str) -> None:
+    if value not in allowed:
+        raise ValueError(f"Unsupported {label}: {value!r}")
     path = preferences_path(local_app_data_dir)
     data: Dict[str, object] = {}
     try:
@@ -197,7 +201,7 @@ def save_tts_rate_preference(local_app_data_dir: Union[str, Path],
                 data = loaded
             else:
                 logger.warning("Invalid preferences %s: expected an object; replacing", path)
-    data["tts_rate"] = rate
+    data[key] = value
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_name(path.name + ".tmp")
     try:
@@ -212,6 +216,33 @@ def save_tts_rate_preference(local_app_data_dir: Union[str, Path],
             logger.warning("Cannot remove temporary preferences %s: %s",
                            tmp_path, cleanup_exc)
         raise
+
+
+def load_tts_rate_preference(local_app_data_dir: Union[str, Path]) -> Optional[str]:
+    """Read the saved speaking speed, returning ``None`` if absent/invalid."""
+    return _load_tts_preference(local_app_data_dir, "tts_rate", VALID_TTS_RATES)
+
+
+def save_tts_rate_preference(local_app_data_dir: Union[str, Path],
+                             rate: str) -> None:
+    """Persist ``rate`` atomically while keeping other preference keys."""
+    _save_tts_preference(local_app_data_dir, "tts_rate", rate,
+                         VALID_TTS_RATES, "TTS rate")
+
+
+def load_tts_speaker_preference(
+    local_app_data_dir: Union[str, Path],
+) -> Optional[str]:
+    """Read the saved voice, returning ``None`` if it is absent/invalid."""
+    return _load_tts_preference(local_app_data_dir, "tts_speaker",
+                                VALID_TTS_SPEAKERS)
+
+
+def save_tts_speaker_preference(local_app_data_dir: Union[str, Path],
+                                speaker: str) -> None:
+    """Persist ``speaker`` atomically while keeping other preference keys."""
+    _save_tts_preference(local_app_data_dir, "tts_speaker", speaker,
+                         VALID_TTS_SPEAKERS, "TTS speaker")
 
 
 def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
@@ -263,7 +294,9 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
 
 __all__ = [
     "Settings", "load_settings", "PROJECT_ROOT", "VALID_UPSCALE_MODES",
-    "VALID_DEVICES", "VALID_TTS_RATES", "DEFAULT_UPSCALE_MODE",
-    "DEFAULT_DEVICE", "DEFAULT_TTS_RATE", "PREFS_FILENAME",
-    "preferences_path", "load_tts_rate_preference", "save_tts_rate_preference",
+    "VALID_DEVICES", "VALID_TTS_RATES", "VALID_TTS_SPEAKERS",
+    "DEFAULT_UPSCALE_MODE", "DEFAULT_DEVICE", "DEFAULT_TTS_RATE",
+    "DEFAULT_TTS_SPEAKER", "PREFS_FILENAME", "preferences_path",
+    "load_tts_rate_preference", "save_tts_rate_preference",
+    "load_tts_speaker_preference", "save_tts_speaker_preference",
 ]

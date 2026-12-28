@@ -15,6 +15,7 @@ from PIL import Image
 from screenspeecher.app import (
     ScreenSpeecherApp,
     TTS_RATE_LABELS,
+    TTS_SPEAKER_LABELS,
     UI_BG,
     UI_BUTTON,
     UI_MUTED,
@@ -186,10 +187,16 @@ class RateTtsModel(FakeTtsModel):
         super().__init__()
         self.rate = "fast"
         self.rate_calls = []
+        self.speaker = "xenia"
+        self.speaker_calls = []
 
     def set_rate(self, rate):
         self.rate_calls.append(rate)
         self.rate = rate
+
+    def set_speaker(self, speaker):
+        self.speaker_calls.append(speaker)
+        self.speaker = speaker
 
 
 def _settings(tmp_path, mode="fast"):
@@ -704,6 +711,54 @@ def test_legacy_very_fast_preference_falls_back_to_fast(root, tmp_path, monkeypa
     try:
         assert app._tts_rate == "fast"
         assert app.speed_var.get() == TTS_RATE_LABELS["fast"]
+    finally:
+        app.close()
+
+
+def test_voice_selection_updates_model_and_persists(root, tmp_path):
+    settings = _settings(tmp_path)
+    app, _ = _make_app(root, settings, start_loading=False)
+    model = RateTtsModel()
+    app.tts_model = model
+    try:
+        label = TTS_SPEAKER_LABELS["baya"]
+        app._on_voice_label(label)
+        assert app._tts_speaker == "baya"
+        assert model.speaker == "baya"
+        assert model.speaker_calls == ["baya"]
+        preference = settings.local_app_data_dir / "settings.json"
+        data = json.loads(preference.read_text(encoding="utf-8"))
+        assert data == {"tts_speaker": "baya"}
+    finally:
+        app.close()
+
+
+def test_saved_voice_preference_is_loaded(root, tmp_path):
+    settings = _settings(tmp_path)
+    local = settings.local_app_data_dir
+    local.mkdir(parents=True, exist_ok=True)
+    (local / "settings.json").write_text(
+        json.dumps({"tts_speaker": "baya"}), encoding="utf-8",
+    )
+    app, _ = _make_app(root, settings, start_loading=False)
+    try:
+        assert app._tts_speaker == "baya"
+        assert app.voice_var.get() == TTS_SPEAKER_LABELS["baya"]
+    finally:
+        app.close()
+
+
+def test_invalid_saved_voice_falls_back_to_default(root, tmp_path):
+    settings = _settings(tmp_path)
+    local = settings.local_app_data_dir
+    local.mkdir(parents=True, exist_ok=True)
+    (local / "settings.json").write_text(
+        json.dumps({"tts_speaker": "robot"}), encoding="utf-8",
+    )
+    app, _ = _make_app(root, settings, start_loading=False)
+    try:
+        assert app._tts_speaker == "xenia"
+        assert app.voice_var.get() == TTS_SPEAKER_LABELS["xenia"]
     finally:
         app.close()
 

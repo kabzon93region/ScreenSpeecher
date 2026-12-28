@@ -23,8 +23,10 @@ from screenspeecher.config import (
     Settings,
     load_settings,
     load_tts_rate_preference,
+    load_tts_speaker_preference,
     preferences_path,
     save_tts_rate_preference,
+    save_tts_speaker_preference,
 )
 
 
@@ -34,7 +36,11 @@ def test_defaults_are_relative_to_project_and_balanced():
     assert config.DEFAULT_UPSCALE_MODE == "balanced"
     assert config.DEFAULT_DEVICE == "auto"
     assert config.DEFAULT_TTS_RATE == "fast"
+    assert config.DEFAULT_TTS_SPEAKER == "xenia"
     assert config.VALID_TTS_RATES == ("medium", "fast")
+    assert config.VALID_TTS_SPEAKERS == (
+        "xenia", "kseniya", "baya", "aidar", "eugene",
+    )
     assert root / "russian-dict.txt" == Settings().dict_path
     assert root / "model.pt" == Settings().tts_model_path
     assert root / "Worked" == Settings().worked_dir
@@ -42,6 +48,7 @@ def test_defaults_are_relative_to_project_and_balanced():
     assert Settings().upscale_mode == "balanced"
     assert Settings().device == "auto"
     assert Settings().tts_rate == "fast"
+    assert Settings().tts_speaker == "xenia"
 
 
 def test_local_app_data_and_logs_dir_from_env():
@@ -194,3 +201,24 @@ def test_removed_very_fast_rate_is_rejected(tmp_path):
     local.mkdir()
     (local / "settings.json").write_text('{"tts_rate": "x-fast"}', encoding="utf-8")
     assert load_tts_rate_preference(local) is None
+
+
+def test_tts_speaker_preference_roundtrip_and_validation(tmp_path):
+    local = tmp_path / "local"
+    assert load_tts_speaker_preference(local) is None
+    save_tts_speaker_preference(local, "baya")
+    assert load_tts_speaker_preference(local) == "baya"
+    path = preferences_path(local)
+    assert json.loads(path.read_text(encoding="utf-8")) == {"tts_speaker": "baya"}
+
+    save_tts_rate_preference(local, "medium")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data == {"tts_speaker": "baya", "tts_rate": "medium"}
+    save_tts_speaker_preference(local, "xenia")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data == {"tts_speaker": "xenia", "tts_rate": "medium"}
+
+    with pytest.raises(ValueError):
+        save_tts_speaker_preference(local, "robot")
+    path.write_text('{"tts_speaker": "robot"}', encoding="utf-8")
+    assert load_tts_speaker_preference(local) is None

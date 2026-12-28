@@ -13,7 +13,9 @@ import numpy as np
 
 from screenspeecher.config import (
     DEFAULT_TTS_RATE,
+    DEFAULT_TTS_SPEAKER,
     VALID_TTS_RATES,
+    VALID_TTS_SPEAKERS,
     Settings,
 )
 from screenspeecher.download import download_file
@@ -29,6 +31,20 @@ _XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 # Silero accepts percentage prosody values. 115% is a measured middle ground
 # between normal speech and the old fast=120% mode (about 12% shorter than normal).
 _SSML_RATES = {"fast": "115%"}
+# Silero's plain-text comma pause is only a few tens of milliseconds and the
+# explanatory-dash pause is easy to lose when a long chunk is synthesized.  Add
+# explicit SSML pauses so commas and dashes remain audible in both rates.
+_SSML_COMMA_PAUSE_MS = 320
+_SSML_SEMICOLON_PAUSE_MS = 400
+_SSML_DASH_PAUSE_MS = 500
+_SSML_DASH_RE = re.compile(r"(?<=\S)(?:\s*…\s*|\s+)([—–-])\s+")
+_SSML_COMMA_RE = re.compile(r",(\s+)")
+_SSML_SEMICOLON_RE = re.compile(r";(\s+)")
+# Private-use sentinels let us insert real tags after XML escaping without
+# confusing the semicolon inside entities such as ``&amp;`` with punctuation.
+_SSML_DASH_MARK = "\ue000"
+_SSML_COMMA_MARK = "\ue001"
+_SSML_SEMICOLON_MARK = "\ue002"
 
 
 def _check_tts_rate(rate: str) -> str:
@@ -39,9 +55,44 @@ def _check_tts_rate(rate: str) -> str:
     return rate
 
 
-def _ssml_with_rate(text: str, rate: str) -> str:
-    """Wrap prepared text in Silero's SSML prosody tag for a faster voice."""
-    safe = xml_escape(_XML_ILLEGAL_RE.sub("", text))
+def _ssml_with_pauses(text: str, rate: Optional[str] = None) -> str:
+    """Return escaped Silero SSML with explicit comma and dash pauses.
+
+    Text is escaped first; only then are real ``<break>`` tags inserted.  A
+    spaced dash (including the `` … — `` marker added by text preparation) gets
+    a pause before it, while a comma or semicolon keeps its punctuation and
+    gets a pause after it.  Unspaced hyphens (code paths, compound words) and
+    punctuation without a following space are left untouched.
+    """
+    marked = _XML_ILLEGAL_RE.sub("", text)
+    marked = _SSML_DASH_RE.sub(
+        lambda match: (
+            f'{_SSML_DASH_MARK} {match.group(1)} '
+        ),
+        marked,
+    )
+    marked = _SSML_COMMA_RE.sub(
+        lambda match: (
+            f',{_SSML_COMMA_MARK}{match.group(1)}'
+        ),
+        marked,
+    )
+    marked = _SSML_SEMICOLON_RE.sub(
+        lambda match: (
+            f';{_SSML_SEMICOLON_MARK}{match.group(1)}'
+        ),
+        marked,
+    )
+    safe = xml_escape(marked)
+    safe = safe.replace(
+        _SSML_DASH_MARK, f'<break time="{_SSML_DASH_PAUSE_MS}ms"/>',
+    ).replace(
+        _SSML_COMMA_MARK, f'<break time="{_SSML_COMMA_PAUSE_MS}ms"/>',
+    ).replace(
+        _SSML_SEMICOLON_MARK, f'<break time="{_SSML_SEMICOLON_PAUSE_MS}ms"/>',
+    )
+    if rate is None:
+        return f"<speak>{safe}</speak>"
     return f'<speak><prosody rate="{rate}">{safe}</prosody></speak>'
 
 
@@ -144,14 +195,15 @@ class TtsRunResult:
 class TtsModel:
     """Thin wrapper over the pickled Silero model (CPU by default).
 
-    Slow speech is not required here: supported rates are ``medium`` (normal)
-    and ``fast`` (about 1.14×, using Silero's ``115%`` prosody rate).  The fast
-    rate is passed as SSML ``prosody rate`` so the voice keeps its pitch;
-    ``medium`` keeps the original plain-text call.
+    Supported rates are ``medium`` (normal) and ``fast`` (about 1.14×, using
+    Silero's ``115%`` prosody rate).  Both rates use SSML so explicit pauses
+    after commas/semicolons and before explanatory dashes are applied without
+    changing the voice pitch.
     """
 
     def __init__(self, model: Any, *, sample_rate: int = 48000,
-                 speaker: str = "kseniya", rate: str = DEFAULT_TTS_RATE) -> None:
+                 speaker: str = DEFAULT_TTS_SPEAKER,
+                 rate: str = DEFAULT_TTS_RATE) -> None:
         self._model = model
         self.sample_rate = int(sample_rate)
         self.speaker = speaker
@@ -161,16 +213,21 @@ class TtsModel:
         """Change the speaking rate used by subsequent chunks."""
         self.rate = _check_tts_rate(rate)
 
+    def set_speaker(self, speaker: str) -> None:
+        """Change the Silero voice used by subsequent chunks."""
+        if speaker not in VALID_TTS_SPEAKERS:
+            raise ValueError(
+                f"Unsupported TTS speaker {speaker!r}; "
+                f"expected one of {VALID_TTS_SPEAKERS}"
+            )
+        self.speaker = speaker
+
     def synthesize(self, text: str) -> np.ndarray:
-        if self.rate == "medium":
-            audio = self._model.apply_tts(
-                text=text, speaker=self.speaker, sample_rate=self.sample_rate
-            )
-        else:
-            audio = self._model.apply_tts(
-                ssml_text=_ssml_with_rate(text, _SSML_RATES[self.rate]),
-                speaker=self.speaker, sample_rate=self.sample_rate,
-            )
+        ssml_rate = _SSML_RATES.get(self.rate)
+        audio = self._model.apply_tts(
+            ssml_text=_ssml_with_pauses(text, ssml_rate),
+            speaker=self.speaker, sample_rate=self.sample_rate,
+        )
         if hasattr(audio, "detach"):
             audio = audio.detach().cpu().numpy()
         else:

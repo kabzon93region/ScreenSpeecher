@@ -26,11 +26,14 @@ from screenspeecher import __version__
 from screenspeecher.audio import AudioPlayer
 from screenspeecher.capture import enable_dpi_awareness, normalize_selection, take_screenshot
 from screenspeecher.config import (
+    DEFAULT_TTS_SPEAKER,
     ENV_TTS_RATE,
     Settings,
     load_settings,
     load_tts_rate_preference,
+    load_tts_speaker_preference,
     save_tts_rate_preference,
+    save_tts_speaker_preference,
 )
 from screenspeecher.instance import SingleInstanceLock
 from screenspeecher.logging_setup import (
@@ -94,6 +97,15 @@ TTS_RATE_CHOICES: Tuple[Tuple[str, str], ...] = (
 )
 TTS_RATE_LABELS = dict(TTS_RATE_CHOICES)
 TTS_RATE_CODES = {label: code for code, label in TTS_RATE_CHOICES}
+TTS_SPEAKER_CHOICES: Tuple[Tuple[str, str], ...] = (
+    ("xenia", "Ксения (xenia)"),
+    ("kseniya", "Ксения (kseniya)"),
+    ("baya", "Бая (baya)"),
+    ("aidar", "Айдар (aidar)"),
+    ("eugene", "Евгений (eugene)"),
+)
+TTS_SPEAKER_LABELS = dict(TTS_SPEAKER_CHOICES)
+TTS_SPEAKER_CODES = {label: code for code, label in TTS_SPEAKER_CHOICES}
 
 COMPONENT_LABELS = {
     "textproc": "Текстовый процессор",
@@ -219,6 +231,7 @@ class ScreenSpeecherApp:
         self.root = root
         self.settings = settings
         self._tts_rate = self._resolve_initial_tts_rate()
+        self._tts_speaker = self._resolve_initial_tts_speaker()
         self.log_path = Path(log_path) if log_path else None
         self.storage = storage or TaskStorage(
             settings.worked_dir, settings.temp_dir,
@@ -234,7 +247,10 @@ class ScreenSpeecherApp:
         self._loaders: Dict[str, Callable[[], Any]] = {
             "textproc": self._load_text_processor,
             "ocr": lambda: load_reader(self.settings),
-            "tts": lambda: load_tts(replace(self.settings, tts_rate=self._tts_rate)),
+            "tts": lambda: load_tts(replace(
+                self.settings, tts_rate=self._tts_rate,
+                tts_speaker=self._tts_speaker,
+            )),
         }
         if loaders:
             self._loaders.update(loaders)
@@ -378,6 +394,32 @@ class ScreenSpeecherApp:
             font=UI_FONT_SMALL, bd=0,
         )
         self.speed_menu.pack(side=tk.LEFT, padx=(6, 0))
+        voice_caption = tk.Label(
+            bottom_row, text="Голос:", bg=UI_BG, fg=UI_MUTED,
+            font=UI_FONT_SMALL,
+        )
+        voice_caption.pack(side=tk.LEFT, padx=(12, 0))
+        self.voice_var = tk.StringVar(
+            master=self.root, value=TTS_SPEAKER_LABELS[self._tts_speaker],
+        )
+        self.voice_menu = tk.OptionMenu(
+            bottom_row, self.voice_var, *TTS_SPEAKER_LABELS.values(),
+            command=self._on_voice_label,
+        )
+        self.voice_menu.configure(
+            bg=UI_BUTTON, fg=UI_TEXT, activebackground=UI_BUTTON_ACTIVE,
+            activeforeground=UI_TEXT, disabledforeground=UI_DISABLED_TEXT,
+            relief=tk.FLAT, bd=0, highlightthickness=0, font=UI_FONT_SMALL,
+            padx=5, pady=1, indicatoron=True, direction="below",
+            cursor="hand2",
+        )
+        voice_options = self.voice_menu["menu"]
+        voice_options.configure(
+            tearoff=0, bg=UI_BUTTON, fg=UI_TEXT,
+            activebackground=UI_ACCENT, activeforeground="#ffffff",
+            font=UI_FONT_SMALL, bd=0,
+        )
+        self.voice_menu.pack(side=tk.LEFT, padx=(6, 0))
         self.retry_button = self._make_button(
             bottom_row, "Повторить загрузку", self.retry_loading,
         )
@@ -452,6 +494,17 @@ class ScreenSpeecherApp:
             return "fast"
         return rate
 
+    def _resolve_initial_tts_speaker(self) -> str:
+        stored = load_tts_speaker_preference(self.settings.local_app_data_dir)
+        speaker = stored or self.settings.tts_speaker
+        if speaker not in TTS_SPEAKER_LABELS:
+            logger.warning(
+                "Unknown TTS speaker {!r}; using {}", speaker,
+                DEFAULT_TTS_SPEAKER,
+            )
+            return DEFAULT_TTS_SPEAKER
+        return speaker
+
     def _queue_window_fit(self) -> None:
         if self._closing or self._fit_after_id is not None:
             return
@@ -516,6 +569,15 @@ class ScreenSpeecherApp:
         except Exception as exc:  # noqa: BLE001 - UI must stay responsive
             logger.warning("Cannot apply speech rate {}: {}", self._tts_rate, exc)
 
+    def _apply_tts_speaker(self) -> None:
+        setter = getattr(self.tts_model, "set_speaker", None)
+        if not callable(setter):
+            return
+        try:
+            setter(self._tts_speaker)
+        except Exception as exc:  # noqa: BLE001 - UI must stay responsive
+            logger.warning("Cannot apply TTS voice {}: {}", self._tts_speaker, exc)
+
     def _on_speed_label(self, label: str) -> None:
         rate = TTS_RATE_CODES.get(label)
         if rate is None:
@@ -530,6 +592,23 @@ class ScreenSpeecherApp:
         except OSError as exc:
             logger.warning("Cannot save speech rate preference: {}", exc)
         logger.info("Speech rate selected: {} ({})", label, rate)
+
+    def _on_voice_label(self, label: str) -> None:
+        speaker = TTS_SPEAKER_CODES.get(label)
+        if speaker is None:
+            logger.warning("Unknown TTS voice label: {}", label)
+            return
+        if speaker == self._tts_speaker:
+            return
+        self._tts_speaker = speaker
+        self._apply_tts_speaker()
+        try:
+            save_tts_speaker_preference(
+                self.settings.local_app_data_dir, speaker,
+            )
+        except OSError as exc:
+            logger.warning("Cannot save TTS voice preference: {}", exc)
+        logger.info("TTS voice selected: {} ({})", label, speaker)
 
     def _show_status(self, text: str, kind: str = "info") -> None:
         color = UI_TEXT
@@ -955,6 +1034,7 @@ class ScreenSpeecherApp:
             elif error is None:
                 self._readiness.set_status(name, ComponentStatus.READY)
         self._apply_tts_rate()
+        self._apply_tts_speaker()
         self._update_detail_label()
         if self._readiness.is_ready():
             try:

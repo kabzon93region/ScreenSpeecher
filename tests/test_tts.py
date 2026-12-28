@@ -330,20 +330,49 @@ def test_load_tts_uses_path_loader_and_wraps_model(tmp_path: Path) -> None:
     )]
 
 
-def test_tts_model_uses_plain_text_for_medium_and_escapes_ssml() -> None:
+def test_tts_model_uses_ssml_with_pauses_and_escapes_text() -> None:
     raw = FakeRawModel()
     model = TtsModel(raw, rate="medium")
     model.synthesize("Привет & <мир>")
-    assert raw.calls[-1] == ("Привет & <мир>", None, "kseniya", 48000)
+    assert raw.calls[-1] == (
+        None,
+        "<speak>Привет &amp; &lt;мир&gt;</speak>",
+        "xenia",
+        48000,
+    )
 
     model.set_rate("fast")
     model.synthesize("Привет & <мир>\x0b")
     assert raw.calls[-1] == (
         None,
         '<speak><prosody rate="115%">Привет &amp; &lt;мир&gt;</prosody></speak>',
-        "kseniya",
+        "xenia",
         48000,
     )
+
+
+def test_tts_model_inserts_audible_comma_and_dash_pauses() -> None:
+    raw = FakeRawModel()
+    model = TtsModel(raw, rate="medium")
+    model.synthesize("Он сказал, что придёт; потом добавил … — я не уверен.")
+    assert raw.calls[-1] == (
+        None,
+        "<speak>Он сказал,<break time=\"320ms\"/> что придёт;"
+        "<break time=\"400ms\"/> потом добавил<break time=\"500ms\"/> "
+        "— я не уверен.</speak>",
+        "xenia",
+        48000,
+    )
+
+
+def test_tts_model_keeps_code_and_unspaced_punctuation_intact() -> None:
+    raw = FakeRawModel()
+    model = TtsModel(raw, rate="medium")
+    model.synthesize("bash /media/mint/Ventoy /bios-diag.sh 1,5")
+    assert raw.calls[-1][1] == (
+        "<speak>bash /media/mint/Ventoy /bios-diag.sh 1,5</speak>"
+    )
+    assert "<break" not in raw.calls[-1][1]
 
 
 def test_tts_model_rejects_unknown_or_removed_rate() -> None:
@@ -355,6 +384,16 @@ def test_tts_model_rejects_unknown_or_removed_rate() -> None:
     for rate in ("turbo", "x-fast"):
         with pytest.raises(ValueError):
             model.set_rate(rate)
+
+
+def test_tts_model_changes_speaker_for_next_chunks() -> None:
+    raw = FakeRawModel()
+    model = TtsModel(raw, rate="medium")
+    model.set_speaker("baya")
+    model.synthesize("Привет")
+    assert raw.calls[-1][2] == "baya"
+    with pytest.raises(ValueError):
+        model.set_speaker("narrator")
 
 
 def test_load_tts_downloads_missing_model(tmp_path: Path) -> None:
