@@ -19,6 +19,8 @@ from typing import Any, Optional
 from loguru import logger
 from pymorphy3 import MorphAnalyzer
 
+from screenspeecher.config import IS_FROZEN, PROJECT_ROOT
+
 RUACCENT_MODEL = "small"
 RUACCENT_THREADS = 4
 
@@ -113,6 +115,10 @@ def ruaccent_workdir() -> Path:
     configured = os.environ.get("SCREENSPEECHER_RUACCENT_DIR")
     if configured:
         return Path(configured)
+    if IS_FROZEN:
+        bundled = PROJECT_ROOT / "ruaccent"
+        if bundled.is_dir():
+            return bundled
     local_app_data = os.environ.get("LOCALAPPDATA")
     base = Path(local_app_data) if local_app_data else Path.home() / ".screenspeecher"
     return base / "ScreenSpeecher" / "ruaccent"

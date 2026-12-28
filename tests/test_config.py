@@ -58,6 +58,19 @@ def test_local_app_data_and_logs_dir_from_env():
     assert settings.logs_dir == settings.local_app_data_dir / "logs"
 
 
+def test_frozen_settings_use_local_app_data_for_work_dirs(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "IS_FROZEN", True)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    settings = Settings()
+    local = tmp_path / "ScreenSpeecher"
+    assert settings.worked_dir == local / "Worked"
+    assert settings.temp_dir == local / "tmp"
+    assert settings.dict_path == config.PROJECT_ROOT / "russian-dict.txt"
+    other = load_settings({"LOCALAPPDATA": str(tmp_path / "other")})
+    assert other.worked_dir == tmp_path / "other" / "ScreenSpeecher" / "Worked"
+    assert other.temp_dir == tmp_path / "other" / "ScreenSpeecher" / "tmp"
+
+
 def test_valid_environment_overrides():
     env = {
         ENV_UPSCALE_MODE: "fast",

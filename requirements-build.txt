@@ -1,0 +1,2 @@
+# Build-time dependency for build_exe.ps1 (not installed by Install.cmd).
+pyinstaller==6.22.3

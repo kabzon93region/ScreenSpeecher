@@ -74,17 +74,23 @@ def enable_dpi_awareness() -> bool:
 
 def get_screen_size() -> Tuple[int, int]:
     """Return the primary monitor size in physical pixels."""
-    import pyautogui
+    if sys.platform == "win32":
+        user32 = ctypes.windll.user32
+        return int(user32.GetSystemMetrics(0)), int(user32.GetSystemMetrics(1))
+    from PIL import ImageGrab
 
-    width, height = pyautogui.size()
-    return int(width), int(height)
+    size = ImageGrab.grab().size
+    return int(size[0]), int(size[1])
 
 
 def take_screenshot(region: Optional[Tuple[int, int, int, int]] = None):
     """Capture the primary screen or a normalized ``(left, top, width, height)`` region."""
-    import pyautogui
+    from PIL import ImageGrab
 
     if region is None:
-        return pyautogui.screenshot()
+        return ImageGrab.grab(all_screens=False)
     left, top, width, height = region
-    return pyautogui.screenshot(region=(left, top, width, height))
+    return ImageGrab.grab(
+        bbox=(left, top, left + width, top + height),
+        all_screens=False,
+    )

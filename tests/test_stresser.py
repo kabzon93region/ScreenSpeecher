@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from screenspeecher import stresser as stresser_module
 from screenspeecher.stresser import (
     RuAccentStresser,
     _local_ruaccent_root,
@@ -74,6 +75,15 @@ def test_workdir_defaults_to_local_app_data(monkeypatch, tmp_path: Path) -> None
     monkeypatch.delenv("SCREENSPEECHER_RUACCENT_DIR", raising=False)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     assert ruaccent_workdir() == tmp_path / "ScreenSpeecher" / "ruaccent"
+
+
+def test_frozen_workdir_uses_bundled_models(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("SCREENSPEECHER_RUACCENT_DIR", raising=False)
+    monkeypatch.setattr(stresser_module, "IS_FROZEN", True)
+    monkeypatch.setattr(stresser_module, "PROJECT_ROOT", tmp_path)
+    bundled = tmp_path / "ruaccent"
+    bundled.mkdir()
+    assert ruaccent_workdir() == bundled
 
 
 def test_nested_ruaccent_cache_is_resolved(tmp_path: Path) -> None:

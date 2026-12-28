@@ -813,7 +813,7 @@ def _collect_meta(args: argparse.Namespace, sections: Sequence[str], log_path: P
         name: _package_version(name)
         for name in ("torch", "torchvision", "easyocr", "numpy", "opencv-python",
                      "opencv-python-headless", "Pillow", "soundfile", "sounddevice",
-                     "loguru", "keyboard", "PyAutoGUI", "num2words",
+                     "loguru", "keyboard", "pystray", "num2words",
                      "ruaccent", "onnxruntime", "razdel", "pymorphy3",
                      "psutil", "pytest")
     }

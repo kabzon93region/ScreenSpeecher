@@ -14,9 +14,11 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from screenspeecher.config import PROJECT_ROOT
+
 logger = logging.getLogger(__name__)
 
-ICON_PATH = Path(__file__).resolve().parent.parent / "assets" / "ScreenSpeecher.ico"
+ICON_PATH = PROJECT_ROOT / "assets" / "ScreenSpeecher.ico"
 TRAY_TITLE = "ScreenSpeecher"
 TRAY_TOOLTIP = "ScreenSpeecher — Ctrl+Alt+X: выделить и озвучить"
 

@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+from screenspeecher import ocr
 from screenspeecher.config import Settings
 from screenspeecher.ocr import OcrLine, OcrLoadError, OcrResult, load_reader, recognize
 
@@ -58,6 +59,20 @@ def test_reader_receives_settings_and_device() -> None:
         "recog_network": "standard",
         "verbose": False,
     }
+
+
+def test_frozen_reader_uses_bundled_models_without_download(monkeypatch, tmp_path) -> None:
+    calls = []
+
+    def factory(languages, **kwargs):
+        calls.append((languages, kwargs))
+        return DummyReader()
+
+    monkeypatch.setattr(ocr, "IS_FROZEN", True)
+    monkeypatch.setattr(ocr, "PROJECT_ROOT", tmp_path)
+    load_reader(make_settings(), reader_factory=factory, cuda_available=False)
+    assert calls[0][1]["model_storage_directory"] == str(tmp_path / "models" / "easyocr")
+    assert calls[0][1]["download_enabled"] is False
 
 
 def test_reader_retries_then_succeeds_with_delay() -> None:

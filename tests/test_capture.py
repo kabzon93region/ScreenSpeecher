@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import pytest
+from PIL import ImageGrab
 
-from screenspeecher.capture import normalize_selection
+from screenspeecher.capture import normalize_selection, take_screenshot
 
 
 @pytest.mark.parametrize(
@@ -32,3 +33,17 @@ def test_normalize_selection_rejects_invalid_screen_size() -> None:
 def test_normalize_selection_respects_custom_min_size() -> None:
     assert normalize_selection(0, 0, 10, 10, 100, 100, min_size=10) == (0, 0, 10, 10)
     assert normalize_selection(0, 0, 10, 10, 100, 100, min_size=11) is None
+
+
+def test_take_screenshot_uses_pillow_without_optional_mouse_dependencies(monkeypatch):
+    calls = []
+
+    def fake_grab(**kwargs):
+        calls.append(kwargs)
+        return "screenshot"
+
+    monkeypatch.setattr(ImageGrab, "grab", fake_grab)
+    assert take_screenshot((10, 20, 30, 40)) == "screenshot"
+    assert calls[-1] == {"bbox": (10, 20, 40, 60), "all_screens": False}
+    assert take_screenshot() == "screenshot"
+    assert calls[-1] == {"all_screens": False}

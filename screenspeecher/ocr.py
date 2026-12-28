@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, List, Optional, Sequence, Tuple
 
-from screenspeecher.config import Settings
+from screenspeecher.config import IS_FROZEN, PROJECT_ROOT, Settings
 from screenspeecher.upscale import resolve_device
 
 logger = logging.getLogger(__name__)
@@ -60,13 +60,16 @@ def _default_reader_factory(languages: Sequence[str], **kwargs: Any) -> Any:
 def _create_reader(
     settings: Settings, factory: ReaderFactory, *, gpu: bool,
 ) -> Any:
-    return factory(
-        list(settings.ocr_langs),
-        gpu=gpu,
-        detect_network=settings.ocr_detect_network,
-        recog_network=settings.ocr_recog_network,
-        verbose=False,
-    )
+    kwargs: dict[str, Any] = {
+        "gpu": gpu,
+        "detect_network": settings.ocr_detect_network,
+        "recog_network": settings.ocr_recog_network,
+        "verbose": False,
+    }
+    if IS_FROZEN:
+        kwargs["model_storage_directory"] = str(PROJECT_ROOT / "models" / "easyocr")
+        kwargs["download_enabled"] = False
+    return factory(list(settings.ocr_langs), **kwargs)
 
 
 def load_reader(

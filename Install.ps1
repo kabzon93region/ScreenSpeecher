@@ -377,8 +377,8 @@ import traceback
 root = sys.argv[1]
 sys.path.insert(0, root)
 modules = [
-    'tkinter', 'pyautogui', 'easyocr', 'soundfile', 'torch', 'torchvision',
-    'keyboard', 'PIL', 'loguru', 'num2words', 'sounddevice', 'cv2', 'numpy',
+    'tkinter', 'PIL', 'easyocr', 'soundfile', 'torch', 'torchvision',
+    'keyboard', 'loguru', 'num2words', 'sounddevice', 'cv2', 'numpy',
     'ruaccent', 'onnxruntime', 'razdel', 'pymorphy3', 'psutil', 'pystray',
     'pytest',
 ]

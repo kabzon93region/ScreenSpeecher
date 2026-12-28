@@ -25,6 +25,11 @@ requirements_my.cmd
 # Installers
 *.exe
 
+# Build outputs (PyInstaller)
+build/
+build_bundle/
+dist/
+
 # Local assistant data and test caches
 .dsh/
 .pytest_cache/

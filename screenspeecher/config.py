@@ -5,6 +5,7 @@ import json
 import logging
 import math
 import os
+import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, Mapping, Optional, Tuple, Union
@@ -12,7 +13,13 @@ from typing import Dict, Mapping, Optional, Tuple, Union
 logger = logging.getLogger(__name__)
 
 APP_NAME = "ScreenSpeecher"
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+# In a PyInstaller build resources live beside the extracted package (or in
+# _internal for onedir); in a source checkout they live in the project root.
+PROJECT_ROOT = (
+    Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    if IS_FROZEN else Path(__file__).resolve().parent.parent
+)
 VALID_UPSCALE_MODES: Tuple[str, ...] = ("quality", "balanced", "fast")
 VALID_DEVICES: Tuple[str, ...] = ("auto", "cpu", "cuda")
 VALID_TTS_RATES: Tuple[str, ...] = ("medium", "fast")
@@ -45,14 +52,21 @@ def _local_app_data(env: Mapping[str, str]) -> Path:
     return Path.home() / "AppData" / "Local" / APP_NAME
 
 
+def _default_data_dir(name: str) -> Path:
+    """Return the writable task directory (source root or LocalAppData)."""
+    if IS_FROZEN:
+        return _local_app_data(os.environ) / name
+    return PROJECT_ROOT / name
+
+
 @dataclass(frozen=True)
 class Settings:
     project_root: Path = PROJECT_ROOT
     dict_path: Path = PROJECT_ROOT / "russian-dict.txt"
     tts_model_path: Path = PROJECT_ROOT / "model.pt"
     sr_weights_path: Path = PROJECT_ROOT / "RealESRGAN_x4plus_anime_6B.pth"
-    worked_dir: Path = PROJECT_ROOT / "Worked"
-    temp_dir: Path = PROJECT_ROOT / "tmp"
+    worked_dir: Path = field(default_factory=lambda: _default_data_dir("Worked"))
+    temp_dir: Path = field(default_factory=lambda: _default_data_dir("tmp"))
     local_app_data_dir: Path = field(
         default_factory=lambda: _local_app_data(os.environ)
     )
@@ -266,6 +280,8 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
         defaults,
         local_app_data_dir=local_dir,
         logs_dir=local_dir / "logs",
+        worked_dir=(local_dir / "Worked" if IS_FROZEN else defaults.worked_dir),
+        temp_dir=(local_dir / "tmp" if IS_FROZEN else defaults.temp_dir),
         upscale_mode=mode,
         device=device,
         tts_rate=tts_rate,
@@ -293,7 +309,7 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
 
 
 __all__ = [
-    "Settings", "load_settings", "PROJECT_ROOT", "VALID_UPSCALE_MODES",
+    "Settings", "load_settings", "PROJECT_ROOT", "IS_FROZEN", "VALID_UPSCALE_MODES",
     "VALID_DEVICES", "VALID_TTS_RATES", "VALID_TTS_SPEAKERS",
     "DEFAULT_UPSCALE_MODE", "DEFAULT_DEVICE", "DEFAULT_TTS_RATE",
     "DEFAULT_TTS_SPEAKER", "PREFS_FILENAME", "preferences_path",
