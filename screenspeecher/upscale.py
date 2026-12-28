@@ -177,15 +177,15 @@ class Upscaler:
 
     def _real_enhancer_factory(self, device_name: str, weights_path: Path) -> Any:
         import torch
-        from basicsr.archs.rrdbnet_arch import RRDBNet
-        from realesrgan import RealESRGANer
+
+        from screenspeecher.esrgan import RRDBNet, RealESRGANUpsampler
 
         model_arch = RRDBNet(
             num_in_ch=3, num_out_ch=3, num_feat=REALESRGAN_NUM_FEAT,
             num_block=REALESRGAN_NUM_BLOCK, num_grow_ch=REALESRGAN_NUM_GROW_CH,
             scale=REALESRGAN_SCALE,
         )
-        return RealESRGANer(
+        return RealESRGANUpsampler(
             scale=REALESRGAN_SCALE,
             model_path=str(weights_path),
             model=model_arch,

@@ -87,10 +87,10 @@ class CaptureError(RuntimeError):
 
 
 def _load_ru_stresser() -> Any:
-    """Create RussianTextStresser lazily (heavy imports stay in the worker)."""
-    from russian_text_stresser.text_stresser import RussianTextStresser
+    """Create the Russian stress adapter lazily (heavy imports stay in the worker)."""
+    from screenspeecher.stresser import load_ruaccent_stresser
 
-    return RussianTextStresser()
+    return load_ruaccent_stresser()
 
 
 class _KeyboardHotkeyBackend:

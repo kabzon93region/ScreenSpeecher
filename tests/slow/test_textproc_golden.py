@@ -1,6 +1,6 @@
 """Slow integration check: the refactored text pipeline reproduces the three
 control texts recorded from the legacy monolith with the real dictionary and
-the real RussianTextStresser.
+the real RUAccent stresser.
 
 Run with ``pytest -q -m slow`` (the default run excludes these tests).
 """
@@ -19,11 +19,11 @@ GOLDEN_PATH = ROOT / "tests" / "fixtures" / "control_golden.json"
 pytestmark = pytest.mark.slow
 
 
-def test_real_control_texts_match_legacy_outputs() -> None:
-    from russian_text_stresser.text_stresser import RussianTextStresser
+def test_real_control_texts_match_recorded_outputs() -> None:
+    from screenspeecher.stresser import load_ruaccent_stresser
 
     golden = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
-    processor = create_text_processor(ROOT / "russian-dict.txt", RussianTextStresser)
+    processor = create_text_processor(ROOT / "russian-dict.txt", load_ruaccent_stresser)
     assert processor.words  # the real dictionary was actually loaded
 
     for item in golden["controls"]:

@@ -1,10 +1,10 @@
 {
-  "source": "legacy pipeline with real russian-dict.txt and RussianTextStresser",
+  "source": "recorded controls with real russian-dict.txt; stress marks from RUAccent 2.0.0 small (legacy stresser differed on двадцать/двенадцать)",
   "controls": [
     {
       "input_file": "benchmarks/fixtures/control_1.txt",
       "corrected": "Цена 150 рублей, скидка 20% до 31.12.2026. Доставка 2-3 дня.\n",
-      "processed": "Цен+а сто пятьдес+ят рубл+ей, ск+идка двадцать% до тр+идцать од+ин и двенадцать.две т+ысячи дв+адцать шесть. … Дост+авка от два до три дня … "
+      "processed": "Цен+а сто пятьдес+ят рубл+ей, ск+идка дв+адцать% до тр+идцать од+ин и двен+адцать.две т+ысячи дв+адцать шесть. … Дост+авка от два до три дня … "
     },
     {
       "input_file": "benchmarks/fixtures/control_2.txt",

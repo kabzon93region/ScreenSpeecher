@@ -136,8 +136,8 @@ def _legacy_text_pipeline() -> Tuple[Callable[[str], str], Callable[[str], str],
 def _current_text_pipeline() -> Tuple[Callable[[str], str], Callable[[str], str], float, str]:
     t0 = time.perf_counter()
     import screenspeecher.textproc as tp
-    from russian_text_stresser.text_stresser import RussianTextStresser
-    processor = tp.create_text_processor(ROOT / "russian-dict.txt", RussianTextStresser)
+    from screenspeecher.stresser import load_ruaccent_stresser
+    processor = tp.create_text_processor(ROOT / "russian-dict.txt", load_ruaccent_stresser)
     init_s = time.perf_counter() - t0
     correct = processor.correct_text
     process = processor.process_text
@@ -814,7 +814,7 @@ def _collect_meta(args: argparse.Namespace, sections: Sequence[str], log_path: P
         for name in ("torch", "torchvision", "easyocr", "numpy", "opencv-python",
                      "opencv-python-headless", "Pillow", "soundfile", "sounddevice",
                      "loguru", "keyboard", "PyAutoGUI", "num2words",
-                     "russian-text-stresser", "realesrgan", "basicsr", "psutil", "pytest")
+                     "ruaccent", "onnxruntime", "razdel", "psutil", "pytest")
     }
     return {
         "date": dt.datetime.now().isoformat(timespec="seconds"),
