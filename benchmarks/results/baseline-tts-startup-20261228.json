@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "date": "2026-12-28T05:09:52",
+    "label": "baseline-extra",
+    "sections": [
+      "tts",
+      "startup"
+    ],
+    "text_repeats": null,
+    "python": "3.10.11",
+    "python_executable": "C:\\Users\\Admin\\AppData\\Local\\ScreenSpeecher\\ScreenSpeecherRus\\Scripts\\python.exe",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "processor": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+    "cpu_count": {
+      "logical": 16,
+      "physical": 8
+    },
+    "ram_gb": 31.9,
+    "gpu_nvidia_smi": "NVIDIA GeForce RTX 3060, 12288 MiB, 621.40",
+    "git_commit": "cf0616d",
+    "cwd": "R:\\Temp\\ss-baseline",
+    "project_root": "R:\\Temp\\ss-baseline",
+    "packages": {
+      "torch": "2.1.2+cpu",
+      "torchvision": "0.16.2+cpu",
+      "easyocr": "1.7.2",
+      "numpy": "1.22.4",
+      "opencv-python": "4.11.0.86",
+      "opencv-python-headless": "4.9.0.80",
+      "Pillow": "11.2.1",
+      "soundfile": "0.13.1",
+      "sounddevice": "0.4.6",
+      "loguru": "0.7.3",
+      "keyboard": "0.13.5",
+      "PyAutoGUI": "0.9.54",
+      "num2words": "0.5.14",
+      "russian-text-stresser": "0.1.1",
+      "realesrgan": "0.3.0",
+      "basicsr": "1.4.2",
+      "psutil": "7.2.2",
+      "pytest": "9.2.0"
+    },
+    "log_path": "R:\\Temp\\ScreenSpeecher-bench\\bench-20261228-050952.log",
+    "fixtures_dir": "R:\\Temp\\ss-baseline\\benchmarks\\fixtures"
+  },
+  "results": {
+    "tts": {
+      "status": "ok",
+      "section": "tts",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-tts-20261228-050952.log",
+      "elapsed_s": 27.7247,
+      "returncode": 0,
+      "model_load_s": 1.2,
+      "short_first_s": 8.6741,
+      "short_warm_s": 14.8447,
+      "long_s": 1.2413,
+      "short_audio_s": 1.8125,
+      "long_audio_s": 40.95,
+      "short_chars": 33,
+      "long_chars": 610,
+      "sample_rate": 48000,
+      "speaker": "kseniya",
+      "time_to_first_sound_s": 1.2413,
+      "time_to_first_sound_note": "baseline: the whole long text is synthesized before playback",
+      "implementation": "legacy-direct",
+      "peak_rss_mb": 722.0,
+      "peak_wset_mb": 722.0,
+      "elapsed_wall_s": 28.7703,
+      "text_repeats": null
+    },
+    "startup": {
+      "status": "ok",
+      "section": "startup",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-startup-20261228-051021.log",
+      "elapsed_s": 10.204,
+      "returncode": 0,
+      "ready_s": 10.103,
+      "ready_line": "2026-12-28 05:10:31 | INFO     | Программа готова. Нажмите Ctrl + Alt + X для захвата экрана.",
+      "app_peak_wset_mb": 1165.88,
+      "terminated_cleanly": true,
+      "command": "python ScreenSpeecher.py",
+      "peak_rss_mb": 20.64,
+      "peak_wset_mb": 21.35,
+      "elapsed_wall_s": 10.3476,
+      "text_repeats": null
+    }
+  }
+}

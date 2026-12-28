@@ -1,0 +1,272 @@
+{
+  "meta": {
+    "date": "2026-12-28T04:16:37",
+    "label": "baseline-20261228",
+    "sections": [
+      "import",
+      "text",
+      "ocr",
+      "tts",
+      "sr",
+      "startup"
+    ],
+    "text_repeats": null,
+    "python": "3.10.11",
+    "python_executable": "C:\\Users\\Admin\\AppData\\Local\\ScreenSpeecher\\ScreenSpeecherRus\\Scripts\\python.exe",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "processor": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+    "cpu_count": {
+      "logical": 16,
+      "physical": 8
+    },
+    "ram_gb": 31.9,
+    "gpu_nvidia_smi": "NVIDIA GeForce RTX 3060, 12288 MiB, 621.40",
+    "git_commit": "cf0616d",
+    "cwd": "R:\\Temp\\ss-baseline",
+    "project_root": "R:\\Temp\\ss-baseline",
+    "packages": {
+      "torch": "2.1.2+cpu",
+      "torchvision": "0.16.2+cpu",
+      "easyocr": "1.7.2",
+      "numpy": "1.22.4",
+      "opencv-python": "4.11.0.86",
+      "opencv-python-headless": "4.9.0.80",
+      "Pillow": "11.2.1",
+      "soundfile": "0.13.1",
+      "sounddevice": "0.4.6",
+      "loguru": "0.7.3",
+      "keyboard": "0.13.5",
+      "PyAutoGUI": "0.9.54",
+      "num2words": "0.5.14",
+      "russian-text-stresser": "0.1.1",
+      "realesrgan": "0.3.0",
+      "basicsr": "1.4.2",
+      "psutil": "7.2.2",
+      "pytest": "9.2.0"
+    },
+    "log_path": "R:\\Temp\\ScreenSpeecher-bench\\bench-20261228-041637.log",
+    "fixtures_dir": "R:\\Temp\\ss-baseline\\benchmarks\\fixtures"
+  },
+  "results": {
+    "import": {
+      "status": "ok",
+      "section": "import",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-import-20261228-041637.log",
+      "elapsed_s": 5.3377,
+      "returncode": 0,
+      "import_screen_speecher_s": 5.3371,
+      "textproc_import_s": null,
+      "torch_version": "2.1.2+cpu",
+      "torch_cuda_available": false,
+      "torch_cuda_version": null,
+      "easyocr_version": "1.7.2",
+      "textproc_module_present": false,
+      "peak_rss_mb": 628.25,
+      "peak_wset_mb": 634.0,
+      "elapsed_wall_s": 6.4017,
+      "text_repeats": null
+    },
+    "text": {
+      "status": "ok",
+      "section": "text",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-text-20261228-041643.log",
+      "elapsed_s": 776.2405,
+      "returncode": 0,
+      "implementation": "legacy-monolith",
+      "processor_init_s": 5.3382,
+      "fixtures": {
+        "100": {
+          "runs": 3,
+          "dict_correct": {
+            "count": 3,
+            "min_s": 26.9428,
+            "median_s": 27.8479,
+            "p95_s": 29.3834,
+            "max_s": 29.3834
+          },
+          "process": {
+            "count": 3,
+            "min_s": 0.0188,
+            "median_s": 0.0211,
+            "p95_s": 0.0874,
+            "max_s": 0.0874
+          },
+          "total": {
+            "count": 3,
+            "min_s": 27.0302,
+            "median_s": 27.8667,
+            "p95_s": 29.4045,
+            "max_s": 29.4045
+          }
+        },
+        "500": {
+          "runs": 3,
+          "dict_correct": {
+            "count": 3,
+            "min_s": 126.8898,
+            "median_s": 142.7306,
+            "p95_s": 149.9156,
+            "max_s": 149.9156
+          },
+          "process": {
+            "count": 3,
+            "min_s": 0.081,
+            "median_s": 0.0855,
+            "p95_s": 0.105,
+            "max_s": 0.105
+          },
+          "total": {
+            "count": 3,
+            "min_s": 126.9708,
+            "median_s": 142.8161,
+            "p95_s": 150.0207,
+            "max_s": 150.0207
+          }
+        },
+        "1000": {
+          "runs": 1,
+          "dict_correct": {
+            "count": 1,
+            "min_s": 266.4938,
+            "median_s": 266.4938,
+            "p95_s": 266.4938,
+            "max_s": 266.4938
+          },
+          "process": {
+            "count": 1,
+            "min_s": 0.179,
+            "median_s": 0.179,
+            "p95_s": 0.179,
+            "max_s": 0.179
+          },
+          "total": {
+            "count": 1,
+            "min_s": 266.6728,
+            "median_s": 266.6728,
+            "p95_s": 266.6728,
+            "max_s": 266.6728
+          }
+        }
+      },
+      "output_sha256": {
+        "100": "683278e736f3c7b931b6ce29cc8e168fb4f96f7982934473bf10233708ca6394",
+        "500": "26606420354642bd65cc3641b43a52c28bd895755c126251fff589c6a6926fe7",
+        "1000": "a67a7aaef5a8a51ba68f99f78e3e89ee3c23e69a4b330aaafe13481ffc5f01e8"
+      },
+      "control_outputs": {
+        "1": {
+          "corrected": "Цена 150 рублей, скидка 20% до 31.12.2026. Доставка 2-3 дня.\n",
+          "processed": "Цен+а сто пятьдес+ят рубл+ей, ск+идка двадцать% до тр+идцать од+ин и двенадцать.две т+ысячи дв+адцать шесть. … Дост+авка от два до три дня … "
+        },
+        "2": {
+          "corrected": "ИНТЕРНЕТ МАГАЗИН: заказ № 42, вес 2,5 кг, рост 1.75 м.\n",
+          "processed": "ИНТЕРН+ЕТ МАГАЗ+ИН… зак+аз № с+орок два, вес два и пять килогр+амм, рост од+ин и с+емьдесят пять метр … "
+        },
+        "3": {
+          "corrected": "Hello world! Это тест распознавания и озвучивания текста.\n",
+          "processed": "Hello world… +Это тест распознав+ания и озв+учивания т+екста … "
+        }
+      },
+      "peak_rss_mb": 629.75,
+      "peak_wset_mb": 638.06,
+      "elapsed_wall_s": 778.713,
+      "text_repeats": null
+    },
+    "ocr": {
+      "status": "ok",
+      "section": "ocr",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-ocr-20261228-042942.log",
+      "elapsed_s": 9.2675,
+      "returncode": 0,
+      "image": "ocr_1000x260.png",
+      "reader_init_s": 2.3847,
+      "first_read_s": 1.2321,
+      "warm_read_s": 1.1441,
+      "recognized_text": "Цена 150 рублей за 2,5 кг Скидка действует до 31.12.2026 Hello world: OCR test 2026 Total price 1500 rubles",
+      "average_confidence": 0.8902,
+      "first_recognized_text": "Цена 150 рублей за 2,5 кг Скидка действует до 31.12.2026 Hello world: OCR test 2026 Total price 1500 rubles",
+      "peak_rss_mb": 755.59,
+      "peak_wset_mb": 758.78,
+      "elapsed_wall_s": 10.6997,
+      "text_repeats": null
+    },
+    "tts": {
+      "status": "error",
+      "section": "tts",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-tts-20261228-042953.log",
+      "elapsed_s": 28.521,
+      "returncode": 1,
+      "error": "Exception: Model couldn't generate your text, probably it's too long",
+      "traceback": "Traceback (most recent call last):\n  File \"<torch_package_0>.multi_acc_v3_package.py\", line 467, in apply_tts\n    out, out_add = self.models[model_id](**model_kwargs)\n  File \"C:\\Users\\Admin\\AppData\\Local\\ScreenSpeecher\\ScreenSpeecherRus\\lib\\site-packages\\torch\\nn\\modules\\module.py\", line 1518, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n  File \"C:\\Users\\Admin\\AppData\\Local\\ScreenSpeecher\\ScreenSpeecherRus\\lib\\site-packages\\torch\\nn\\modules\\module.py\", line 1527, in _call_impl\n    return forward_call(*args, **kwargs)\nRuntimeError: The following operation failed in the TorchScript interpreter.\nTraceback of TorchScript, serialized code (most recent call last):\n  File \".data/ts_code/code/__torch__/silero_vocoder/jit_model.py\", line 64, in forward\n    _10 = torch.to(durs_rate, torch.device(device))\n    _11 = torch.to(pitch_coefs, torch.device(device))\n    _12 = (tts_model).forward(_8, _9, sr, symb_durs, _10, _11, gt_durs, gt_pitch, device, )\n           ~~~~~~~~~~~~~~~~~~ <--- HERE\n    audio, durs, = _12\n    return (audio, (durs, word_mask))\n  File \".data/ts_code/code/__torch__/silero_vocoder/jit_model.py\", line 693, in forward\n      pitch_hat = unchecked_cast(Tensor, gt_pitch)\n    tacotron = self.tacotron\n    mel_outputs = (tacotron).forward(sequence, speaker_ids, orig_mask, dur_hat, pitch_hat, )\n                   ~~~~~~~~~~~~~~~~~ <--- HERE\n    if torch.__isnot__(symb_durs4, None):\n      symb_durs20 = unchecked_cast(Dict[int, int], symb_durs4)\n  File \".data/ts_code/code/__torch__/jit_forward_model.py\", line 43, in forward\n    encoder_outputs_expanded = (len_reg).forward(cond_encoder_outputs0, dur_hat, )\n    decoder = self.decoder\n    outputs_expanded = (decoder).forward(encoder_outputs_expanded, None, None, )\n                        ~~~~~~~~~~~~~~~~ <--- HERE\n    lin = self.lin\n    mel_outputs = (lin).forward(outputs_expanded, )\n  File \".data/ts_code/code/__torch__/tacotron2/fastpitch_layers.py\", line 124, in forward\n    x8 = torch.transpose(x, 0, 1)\n    pos_encoder = self.pos_encoder\n    x9 = (pos_encoder).forward(x8, )\n          ~~~~~~~~~~~~~~~~~~~~ <--- HERE\n    x10 = torch.transpose(x9, 0, 1)\n    pre_vanilla_layers = self.pre_vanilla_layers\n  File \".data/ts_code/code/__torch__/tacotron2/fastpitch_layers.py\", line 44, in forward\n    _0 = torch.slice(pe, 0, None, torch.size(x, 0))\n    _1 = torch.mul(scale, torch.slice(_0, 1))\n    x7 = torch.add(x, _1)\n         ~~~~~~~~~ <--- HERE\n    dropout = self.dropout\n    return (dropout).forward(x7, )\n\nTraceback of TorchScript, original code (most recent call last):\n  File \"/home/keras/notebook/nvme2/islanna/silero_vocoder/tacotron2/../../silero_vocoder/jit_model.py\", line 275, in forward\n        sequence, symb_durs, durs_rate, pitch_coefs, word_mask = self.merge_batch_model(phon_sentences, break_lens, prosody_rates, prosody_pitches)\n    \n        audio, durs = self.tts_model(sequence=sequence.to(device),\n                      ~~~~~~~~~~~~~~ <--- HERE\n                                     speaker_ids=speaker_ids.to(device),\n                                     sr=sr,\n  File \"/home/keras/notebook/nvme2/islanna/silero_vocoder/tacotron2/../../silero_vocoder/jit_model.py\", line 608, in forward\n            pitch_hat = gt_pitch\n    \n        mel_outputs = self.tacotron(sequence, speaker_ids, orig_mask, dur_hat, pitch_hat)\n                      ~~~~~~~~~~~~~ <--- HERE\n        if symb_durs is not None and len(symb_durs) > 0:\n            mel_outputs = self.fx_pauses(mel_outputs, dur_hat, symb_durs)\n  File \"/home/keras/notebook/nvme2/islanna/silero_vocoder/tacotron2/jit_forward_model.py\", line 110, in forward\n    \n        # [B, Lexp, Denc]\n        outputs_expanded = self.decoder(encoder_outputs_expanded,\n                           ~~~~~~~~~~~~ <--- HERE\n                                        src_pad_mask=None)\n    \n  File \"/home/keras/notebook/nvme2/islanna/silero_vocoder/tacotron2/../tacotron2/fastpitch_layers.py\", line 362, in forward\n        x = x.transpose(0, 1)\n        # [L, B, d_m]\n        x = self.pos_encoder(x)\n            ~~~~~~~~~~~~~~~~ <--- HERE\n        # [B, L, d_m]\n        x = x.transpose(0, 1)\n  File \"/home/keras/notebook/nvme2/islanna/silero_vocoder/tacotron2/../tacotron2/fastpitch_layers.py\", line 54, in forward\n    def forward(self, x: torch.Tensor) -> torch.Tensor:         # shape: [T, N]\n        x = x + self.scale * self.pe[:x.size(0), :]\n            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ <--- HERE\n        return self.dropout(x)\nRuntimeError: The size of tensor a (5494) must match the size of tensor b (5000) at non-singleton dimension 0\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"R:\\Temp\\ss-baseline\\benchmarks\\bench.py\", line 477, in _worker_main\n    payload.update(_section_tts())\n  File \"R:\\Temp\\ss-baseline\\benchmarks\\bench.py\", line 237, in _section_tts\n    long_audio = model.apply_tts(text=long_text, speaker=\"kseniya\", sample_rate=48000)\n  File \"<torch_package_0>.multi_acc_v3_package.py\", line 469, in apply_tts\n    raise Exception(\"Model couldn't generate your text, probably it's too long\")\nException: Model couldn't generate your text, probably it's too long\n",
+      "peak_rss_mb": 552.74,
+      "peak_wset_mb": 554.98,
+      "elapsed_wall_s": 29.8598,
+      "text_repeats": null
+    },
+    "sr": {
+      "status": "ok",
+      "section": "sr",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-sr-20261228-043023.log",
+      "elapsed_s": 105.8296,
+      "returncode": 0,
+      "mode": "legacy_quality_x8",
+      "import_s": 6.9043,
+      "model_warmup_s": 1.2343,
+      "sizes": [
+        {
+          "input": [
+            320,
+            180
+          ],
+          "output": [
+            2560,
+            1440
+          ],
+          "seconds": 3.6347
+        },
+        {
+          "input": [
+            640,
+            360
+          ],
+          "output": [
+            5120,
+            2880
+          ],
+          "seconds": 15.4803
+        },
+        {
+          "input": [
+            1280,
+            720
+          ],
+          "output": [
+            10240,
+            5760
+          ],
+          "seconds": 78.4427
+        }
+      ],
+      "peak_rss_mb": 11082.77,
+      "peak_wset_mb": 11101.81,
+      "elapsed_wall_s": 108.7095,
+      "text_repeats": null
+    },
+    "startup": {
+      "status": "ok",
+      "section": "startup",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-startup-20261228-043211.log",
+      "elapsed_s": 17.3807,
+      "returncode": 0,
+      "ready_s": 17.3655,
+      "ready_line": "2026-12-28 04:32:29 | INFO     | Программа готова. Нажмите Ctrl + Alt + X для захвата экрана.",
+      "app_peak_wset_mb": 3.47,
+      "terminated_cleanly": true,
+      "command": "python ScreenSpeecher.py",
+      "peak_rss_mb": 20.27,
+      "peak_wset_mb": 20.98,
+      "elapsed_wall_s": 18.1162,
+      "text_repeats": null
+    }
+  }
+}

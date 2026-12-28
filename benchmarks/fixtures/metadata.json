@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-12-28T04:35:39",
+  "images": {
+    "ocr_1000x260.png": [
+      1000,
+      260
+    ],
+    "capture_800x500.png": [
+      800,
+      500
+    ],
+    "sr_320x180.png": [
+      320,
+      180
+    ],
+    "sr_640x360.png": [
+      640,
+      360
+    ],
+    "sr_1280x720.png": [
+      1280,
+      720
+    ]
+  },
+  "texts": {
+    "text_100.txt": 100,
+    "text_500.txt": 500,
+    "text_1000.txt": 1000
+  },
+  "unknown_word_ratio": 0.2,
+  "tts": {
+    "tts_long.txt": "long single-call baseline (~600 chars), fits Silero v4",
+    "tts_1000.txt": "1000+ chars for the chunked pipeline"
+  },
+  "notes": "Synthetic data only; no user screenshots or personal text."
+}
