@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.log
+
+# Virtual environment
+ScreenSpeecherRus/
+
+# Temporary files and working directories
+tmp/
+Worked/
+
+# Downloaded models
+model.pt
+RealESRGAN_x4plus_anime_6B.pth
+russian-dict.txt
+
+# Cursor
+.cursorignore
+
+# other
+requirements_my.txt
+requirements_my.cmd
+
+# Installers
+*.exe
+
+# Local assistant data and test caches
+.dsh/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
