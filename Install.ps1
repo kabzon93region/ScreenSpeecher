@@ -24,7 +24,7 @@ $script:Utf8NoBom = $Utf8NoBom
 $script:TempDir = $TempDir
 $script:Stamp = $Stamp
 $script:StepCounter = 0
-$script:TotalSteps = 5
+$script:TotalSteps = 6
 $script:StartTime = Get-Date
 
 function Write-Log {
@@ -189,39 +189,39 @@ try {
     $env:PYTHONUTF8 = '1'
     $env:PYTHONIOENCODING = 'utf-8'
 
-    Start-Stage 'locating Python 3.10'
+    Start-Stage 'locating Python 3.13'
     $pyExe = $null
     $pyArgs = @()
     $pyLabel = ''
 
     $pyCmd = Get-Command py.exe -ErrorAction SilentlyContinue
     if ($pyCmd) {
-        $probe = Invoke-Capture -FilePath $pyCmd.Source -ArgumentList @('-3.10', '--version')
-        if ($probe.ExitCode -eq 0 -and $probe.Output -match 'Python 3\.10\.') {
+        $probe = Invoke-Capture -FilePath $pyCmd.Source -ArgumentList @('-3.13', '--version')
+        if ($probe.ExitCode -eq 0 -and $probe.Output -match 'Python 3\.13\.') {
             $pyExe = $pyCmd.Source
-            $pyArgs = @('-3.10')
-            $pyLabel = "$($pyCmd.Source) -3.10"
-            Write-Log INFO ("found Python 3.10 via launcher: {0} ({1})" -f $pyLabel, ($probe.Output -replace '\s+', ' '))
+            $pyArgs = @('-3.13')
+            $pyLabel = "$($pyCmd.Source) -3.13"
+            Write-Log INFO ("found Python 3.13 via launcher: {0} ({1})" -f $pyLabel, ($probe.Output -replace '\s+', ' '))
         }
     }
 
     if (-not $pyExe) {
         $fixedCandidates = @(
-            'C:\Python\Python310\python.exe',
-            (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python310\python.exe'),
-            (Join-Path $env:ProgramFiles 'Python310\python.exe')
+            'C:\Python\Python313\python.exe',
+            (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'),
+            (Join-Path $env:ProgramFiles 'Python313\python.exe')
         )
         foreach ($cand in $fixedCandidates) {
             if (-not (Test-Path -LiteralPath $cand)) { continue }
             $probe = Invoke-Capture -FilePath $cand -ArgumentList @('--version')
-            if ($probe.ExitCode -eq 0 -and $probe.Output -match 'Python 3\.10\.') {
+            if ($probe.ExitCode -eq 0 -and $probe.Output -match 'Python 3\.13\.') {
                 $pyExe = $cand
                 $pyArgs = @()
                 $pyLabel = $cand
-                Write-Log INFO ("found Python 3.10: {0} ({1})" -f $pyLabel, ($probe.Output -replace '\s+', ' '))
+                Write-Log INFO ("found Python 3.13: {0} ({1})" -f $pyLabel, ($probe.Output -replace '\s+', ' '))
                 break
             }
-            Write-Log WARN ("candidate is not Python 3.10: {0} ({1})" -f $cand, ($probe.Output -replace '\s+', ' '))
+            Write-Log WARN ("candidate is not Python 3.13: {0} ({1})" -f $cand, ($probe.Output -replace '\s+', ' '))
         }
     }
 
@@ -229,21 +229,21 @@ try {
         $pythonCmd = Get-Command python.exe -ErrorAction SilentlyContinue
         if ($pythonCmd) {
             $probe = Invoke-Capture -FilePath $pythonCmd.Source -ArgumentList @('--version')
-            if ($probe.ExitCode -eq 0 -and $probe.Output -match 'Python 3\.10\.') {
+            if ($probe.ExitCode -eq 0 -and $probe.Output -match 'Python 3\.13\.') {
                 $pyExe = $pythonCmd.Source
                 $pyArgs = @()
                 $pyLabel = $pythonCmd.Source
-                Write-Log INFO ("found Python 3.10 in PATH: {0}" -f $pyLabel)
+                Write-Log INFO ("found Python 3.13 in PATH: {0}" -f $pyLabel)
             } else {
-                Write-Log WARN ("python in PATH is not Python 3.10: {0} ({1})" -f $pythonCmd.Source, ($probe.Output -replace '\s+', ' '))
+                Write-Log WARN ("python in PATH is not Python 3.13: {0} ({1})" -f $pythonCmd.Source, ($probe.Output -replace '\s+', ' '))
             }
         }
     }
 
     if (-not $pyExe) {
-        Write-Log WARN 'Python 3.10 not found; downloading official Python 3.10.11 installer'
-        $installerUrl = 'https://www.python.org/ftp/python/3.10.11/python-3.10.11-amd64.exe'
-        $installerPath = Join-Path $script:TempDir 'python-3.10.11-amd64.exe'
+        Write-Log WARN 'Python 3.13 not found; downloading official Python 3.13.14 installer'
+        $installerUrl = 'https://www.python.org/ftp/python/3.13.14/python-3.13.14-amd64.exe'
+        $installerPath = Join-Path $script:TempDir 'python-3.13.14-amd64.exe'
         $needDownload = $true
         if (Test-Path -LiteralPath $installerPath) {
             if ((Get-Item -LiteralPath $installerPath).Length -gt 1000000) { $needDownload = $false }
@@ -251,7 +251,7 @@ try {
         if ($needDownload) {
             $curlCmd = Get-Command curl.exe -ErrorAction SilentlyContinue
             if ($curlCmd) {
-                Invoke-LoggedProcess -FilePath $curlCmd.Source -ArgumentList @('-L', '--fail', '--silent', '--show-error', '--output', $installerPath, $installerUrl) -Activity 'download Python 3.10.11 installer' -TimeoutSec 900
+                Invoke-LoggedProcess -FilePath $curlCmd.Source -ArgumentList @('-L', '--fail', '--silent', '--show-error', '--output', $installerPath, $installerUrl) -Activity 'download Python 3.13.14 installer' -TimeoutSec 900
             } else {
                 Write-Log INFO ("downloading {0} (timeout 300s)" -f $installerUrl)
                 Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing -TimeoutSec 300
@@ -259,27 +259,27 @@ try {
             }
         }
         if (-not (Test-Path -LiteralPath $installerPath)) { throw ("Python installer was not downloaded: {0}" -f $installerPath) }
-        Invoke-LoggedProcess -FilePath $installerPath -ArgumentList @('/quiet', 'InstallAllUsers=0', 'PrependPath=0', 'Include_test=0', 'Include_pip=1', 'Include_launcher=0') -Activity 'install Python 3.10.11' -TimeoutSec 1200
-        $postInstallPython = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python310\python.exe'
+        Invoke-LoggedProcess -FilePath $installerPath -ArgumentList @('/quiet', 'InstallAllUsers=0', 'PrependPath=0', 'Include_test=0', 'Include_pip=1', 'Include_launcher=0') -Activity 'install Python 3.13.14' -TimeoutSec 1200
+        $postInstallPython = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'
         if (Test-Path -LiteralPath $postInstallPython) {
             $probe = Invoke-Capture -FilePath $postInstallPython -ArgumentList @('--version')
-            if ($probe.ExitCode -eq 0 -and $probe.Output -match 'Python 3\.10\.') {
+            if ($probe.ExitCode -eq 0 -and $probe.Output -match 'Python 3\.13\.') {
                 $pyExe = $postInstallPython
                 $pyArgs = @()
                 $pyLabel = $postInstallPython
-                Write-Log INFO ("installed Python 3.10: {0} ({1})" -f $pyLabel, ($probe.Output -replace '\s+', ' '))
+                Write-Log INFO ("installed Python 3.13: {0} ({1})" -f $pyLabel, ($probe.Output -replace '\s+', ' '))
             }
         }
     }
 
     if (-not $pyExe) {
-        throw 'Python 3.10 was not found and automatic installation did not succeed. Install Python 3.10.11 manually and rerun Install.cmd.'
+        throw 'Python 3.13 was not found and automatic installation did not succeed. Install Python 3.13.14 manually and rerun Install.cmd.'
     }
     $venvProbe = Invoke-Capture -FilePath $pyExe -ArgumentList (@($pyArgs) + @('-m', 'venv', '--help'))
     if ($venvProbe.ExitCode -ne 0) {
         throw ("Python at {0} cannot create virtual environments: {1}" -f $pyExe, ($venvProbe.Output -replace '\s+', ' '))
     }
-    Write-Log INFO ("using Python 3.10: {0}" -f $pyLabel)
+    Write-Log INFO ("using Python 3.13: {0}" -f $pyLabel)
 
     Start-Stage 'preparing virtual environment'
     # Keep the environment outside the project folder. On this machine executables
@@ -294,11 +294,11 @@ try {
         Write-Log INFO 'virtual environment not found; creating a new one'
     } elseif (-not $recreate) {
         $v = Invoke-Capture -FilePath $VenvPython -ArgumentList @('--version')
-        if ($v.ExitCode -eq 0 -and $v.Output -match 'Python 3\.10\.') {
+        if ($v.ExitCode -eq 0 -and $v.Output -match 'Python 3\.13\.') {
             Write-Log INFO ("reusing existing venv: {0} ({1})" -f $VenvDir, ($v.Output -replace '\s+', ' '))
         } else {
             $recreate = $true
-            Write-Log WARN ("existing venv is not Python 3.10 or is broken: {0} ({1})" -f $VenvDir, ($v.Output -replace '\s+', ' '))
+            Write-Log WARN ("existing venv is not Python 3.13 or is broken: {0} ({1})" -f $VenvDir, ($v.Output -replace '\s+', ' '))
         }
     }
     if ($recreate) {
@@ -338,9 +338,8 @@ try {
         '--timeout', '60',
         '--retries', '5',
         'pip',
-        'setuptools==68.2.2',
-        'wheel',
-        'poetry-core'
+        'setuptools==78.1.0',
+        'wheel'
     )
     Invoke-CommandWithRetries -FilePath $VenvPython -ArgumentList $buildToolsArgs -Activity 'install build tools' -Attempts 3 -TimeoutSec 900 -WorkingDirectory $script:TempDir
 
@@ -362,6 +361,11 @@ try {
     if (-not (Test-Path -LiteralPath $dictScript)) { throw ("fetch_dict.py not found: {0}" -f $dictScript) }
     Invoke-LoggedProcess -FilePath $VenvPython -ArgumentList @($dictScript) -Activity 'prepare Russian dictionary' -TimeoutSec 900
 
+    Start-Stage 'preloading RUAccent stress model'
+    Write-Log INFO 'the first run downloads about 142 MB into %LOCALAPPDATA%\ScreenSpeecher\ruaccent; timeout 1800s'
+    $warmArgs = @('-m', 'screenspeecher.warm')
+    Invoke-CommandWithRetries -FilePath $VenvPython -ArgumentList $warmArgs -Activity 'preload RUAccent stress model' -Attempts 3 -TimeoutSec 1800 -WorkingDirectory $Root
+
     Start-Stage 'verifying installation'
     $verifyFile = Join-Path $script:TempDir ("verify-{0}.py" -f $script:Stamp)
     $verifyCode = @'
@@ -375,8 +379,7 @@ sys.path.insert(0, root)
 modules = [
     'tkinter', 'pyautogui', 'easyocr', 'soundfile', 'torch', 'torchvision',
     'keyboard', 'PIL', 'loguru', 'num2words', 'sounddevice', 'cv2', 'numpy',
-    'realesrgan', 'basicsr', 'huggingface_hub', 'russian_text_stresser',
-    'psutil', 'pytest',
+    'ruaccent', 'onnxruntime', 'razdel', 'pymorphy3', 'psutil', 'pytest',
 ]
 failed = []
 for name in modules:
@@ -390,12 +393,12 @@ for name in modules:
         print(traceback.format_exc())
 try:
     t0 = time.time()
-    from realesrgan import RealESRGANer
-    from basicsr.archs.rrdbnet_arch import RRDBNet
-    print('IMPORT OK RealESRGANer/RRDBNet %.2fs' % (time.time() - t0))
+    from screenspeecher.stresser import load_ruaccent_stresser, RuAccentStresser
+    from screenspeecher.esrgan import RRDBNet, RealESRGANUpsampler
+    print('IMPORT OK stresser/esrgan symbols %.2fs' % (time.time() - t0))
 except Exception:
-    failed.append('realesrgan-basicsr-symbols')
-    print('IMPORT FAIL RealESRGANer/RRDBNet')
+    failed.append('screenspeecher-stresser-esrgan-symbols')
+    print('IMPORT FAIL stresser/esrgan symbols')
     print(traceback.format_exc())
 try:
     t0 = time.time()

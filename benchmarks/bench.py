@@ -814,7 +814,8 @@ def _collect_meta(args: argparse.Namespace, sections: Sequence[str], log_path: P
         for name in ("torch", "torchvision", "easyocr", "numpy", "opencv-python",
                      "opencv-python-headless", "Pillow", "soundfile", "sounddevice",
                      "loguru", "keyboard", "PyAutoGUI", "num2words",
-                     "ruaccent", "onnxruntime", "razdel", "psutil", "pytest")
+                     "ruaccent", "onnxruntime", "razdel", "pymorphy3",
+                     "psutil", "pytest")
     }
     return {
         "date": dt.datetime.now().isoformat(timespec="seconds"),

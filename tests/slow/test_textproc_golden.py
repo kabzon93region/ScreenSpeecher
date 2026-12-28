@@ -32,3 +32,11 @@ def test_real_control_texts_match_recorded_outputs() -> None:
         processed = processor.process_text(corrected)
         assert corrected == item["corrected"], item["input_file"]
         assert processed == item["processed"], item["input_file"]
+
+
+def test_real_plural_vse_is_not_turned_into_vsyo() -> None:
+    from screenspeecher.stresser import load_ruaccent_stresser
+
+    stresser = load_ruaccent_stresser()
+    result = stresser.stress_text("Все вокруг было тихо, и все уже давно спали.")
+    assert result == "Вс+ё вокр+уг б+ыло т+ихо, и вс+е уж+е давн+о сп+али."

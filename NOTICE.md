@@ -60,14 +60,16 @@
 
 ---
 
-**9. russian-text-stresser (russtress)**
-*   **Лицензия**: MIT License
-*   **Ссылка на лицензию**: [https://github.com/Desklop/russtress/blob/master/LICENSE](https://github.com/Desklop/russtress/blob/master/LICENSE)
-*   **Требования**: Требует включения уведомления об авторских правах и разрешения.
+**9. RUAccent и модель ruaccent/accentuator-v2**
+*   **Лицензия**: MIT License (пакет и метаданные модели на Hugging Face)
+*   **Ссылка на лицензию**: [https://github.com/Den4ikAI/ruaccent/blob/master/LICENSE](https://github.com/Den4ikAI/ruaccent/blob/master/LICENSE)
+*   **Модель**: [https://huggingface.co/ruaccent/accentuator-v2](https://huggingface.co/ruaccent/accentuator-v2)
+*   **Требования**: Требует сохранения уведомления об авторских правах и разрешения.
+*   **Примечание**: заменил прежний `russian-text-stresser`; устанавливается версия 2.0.0.
 
 ---
 
-**10. opencv-python**
+**10. opencv-python-headless**
 *   **Лицензия**: MIT License (для пакета) и Apache 2.0 License (для самой библиотеки OpenCV)
 *   **Ссылка на лицензию**: [https://github.com/opencv/opencv/blob/master/LICENSE](https://github.com/opencv/opencv/blob/master/LICENSE) (для OpenCV)
 *   **Требования**: Требует сохранения уведомлений об авторских правах и лицензии.
@@ -81,17 +83,19 @@
 
 ---
 
-**12. realesrgan**
+**12. Real-ESRGAN (код апскейлера)**
 *   **Лицензия**: BSD 3-Clause "New" or "Revised" License
 *   **Ссылка на лицензию**: [https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE)
 *   **Требования**: Требует сохранения уведомлений об авторских правах и текста лицензии.
+*   **Примечание**: пакеты `realesrgan` и `basicsr` больше не устанавливаются; их заменил минимальный порт RRDBNet/RealESRGAN в `screenspeecher/esrgan.py`. Текст лицензии лежит в `screenspeecher/ESRGAN_LICENSE.txt`.
 
 ---
 
-**13. basicsr**
+**13. BasicSR (архитектура RRDBNet)**
 *   **Лицензия**: Apache License 2.0
 *   **Ссылка на лицензию**: [https://github.com/XPixelGroup/BasicSR/blob/master/LICENSE](https://github.com/XPixelGroup/BasicSR/blob/master/LICENSE)
 *   **Требования**: Требует сохранения уведомлений об авторских правах, лицензии и, применимых, файлов `NOTICE`.
+*   **Примечание**: пакет больше не устанавливается; архитектура RRDBNet используется в порте апскейлера.
 
 ---
 
@@ -105,4 +109,26 @@
 **15. Silero TTS models**
 *   **Лицензия**: Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
 *   **Ссылка на лицензию**: [https://github.com/snakers4/silero-models/wiki/Licensing-and-Tiers](https://github.com/snakers4/silero-models/wiki/Licensing-and-Tiers)
-*   **Важное примечание**: Эта лицензия **запрещает коммерческое использование** модели. Вы можете использовать, изменять и распространять модель, но только для некоммерческих целей. В любом случае требуется указание авторства. Если вы планируете коммерческое использование проекта, вам потребуется получить коммерческую лицензию от авторов Silero или использовать другую TTS модель с более разрешительной лицензией. 
+*   **Важное примечание**: Эта лицензия **запрещает коммерческое использование** модели. Вы можете использовать, изменять и распространять модель, но только для некоммерческих целей. В любом случае требуется указание авторства. Если вы планируете коммерческое использование проекта, вам потребуется получить коммерческую лицензию от авторов Silero или использовать другую TTS модель с более разрешительной лицензией.
+
+---
+
+**16. onnxruntime**
+*   **Лицензия**: MIT License
+*   **Ссылка на лицензию**: [https://github.com/microsoft/onnxruntime/blob/main/LICENSE](https://github.com/microsoft/onnxruntime/blob/main/LICENSE)
+*   **Требования**: Требует сохранения уведомления об авторских правах и разрешения.
+
+---
+
+**17. pymorphy3 и pymorphy3-dicts-ru**
+*   **Лицензия**: MIT License
+*   **Ссылки на лицензии**: [https://github.com/no-plagiarism/pymorphy3/blob/master/LICENSE.txt](https://github.com/no-plagiarism/pymorphy3/blob/master/LICENSE.txt), [https://github.com/no-plagiarism/pymorphy3-dicts](https://github.com/no-plagiarism/pymorphy3-dicts)
+*   **Требования**: Требует сохранения уведомления об авторских правах и разрешения.
+*   **Примечание**: используется только для защиты от ложного превращения «все» в «всё» перед глаголом; расстановку ударений выполняет RUAccent.
+
+---
+
+**18. razdel**
+*   **Лицензия**: MIT License
+*   **Ссылка на лицензию**: [https://github.com/natasha/razdel/blob/master/LICENSE](https://github.com/natasha/razdel/blob/master/LICENSE)
+*   **Требования**: Требует сохранения уведомления об авторских правах и разрешения.

@@ -147,8 +147,8 @@ def test_factory_tolerates_missing_dictionary(tmp_path: Path) -> None:
 def test_fresh_import_does_not_load_heavy_models() -> None:
     code = (
         "import sys; import screenspeecher.textproc; "
-        "heavy = sorted({'torch', 'easyocr', 'realesrgan', 'basicsr', "
-        "'sounddevice', 'soundfile'} & set(sys.modules)); "
+        "heavy = sorted({'torch', 'easyocr', 'ruaccent', 'pymorphy3', "
+        "'onnxruntime', 'sounddevice', 'soundfile'} & set(sys.modules)); "
         "print(','.join(heavy))"
     )
     env = os.environ.copy()
