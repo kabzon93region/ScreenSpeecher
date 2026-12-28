@@ -1,0 +1,400 @@
+{
+  "meta": {
+    "date": "2026-12-28T05:13:14",
+    "label": "after-20261228",
+    "sections": [
+      "import",
+      "text",
+      "ocr",
+      "tts",
+      "sr",
+      "startup"
+    ],
+    "text_repeats": null,
+    "python": "3.10.11",
+    "python_executable": "C:\\Users\\Admin\\AppData\\Local\\ScreenSpeecher\\ScreenSpeecherRus\\Scripts\\python.exe",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "processor": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+    "cpu_count": {
+      "logical": 16,
+      "physical": 8
+    },
+    "ram_gb": 31.9,
+    "gpu_nvidia_smi": "NVIDIA GeForce RTX 3060, 12288 MiB, 621.40",
+    "git_commit": "f221065",
+    "cwd": "Y:\\DSH\\Projects\\ScreenSpeecher",
+    "project_root": "Y:\\DSH\\Projects\\ScreenSpeecher",
+    "packages": {
+      "torch": "2.1.2+cpu",
+      "torchvision": "0.16.2+cpu",
+      "easyocr": "1.7.2",
+      "numpy": "1.22.4",
+      "opencv-python": "4.11.0.86",
+      "opencv-python-headless": "4.9.0.80",
+      "Pillow": "11.2.1",
+      "soundfile": "0.13.1",
+      "sounddevice": "0.4.6",
+      "loguru": "0.7.3",
+      "keyboard": "0.13.5",
+      "PyAutoGUI": "0.9.54",
+      "num2words": "0.5.14",
+      "russian-text-stresser": "0.1.1",
+      "realesrgan": "0.3.0",
+      "basicsr": "1.4.2",
+      "psutil": "7.2.2",
+      "pytest": "9.2.0"
+    },
+    "log_path": "R:\\Temp\\ScreenSpeecher-bench\\bench-20261228-051314.log",
+    "fixtures_dir": "Y:\\DSH\\Projects\\ScreenSpeecher\\benchmarks\\fixtures"
+  },
+  "results": {
+    "import": {
+      "status": "ok",
+      "section": "import",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-import-20261228-051314.log",
+      "elapsed_s": 2.7444,
+      "returncode": 0,
+      "import_screen_speecher_s": 0.2064,
+      "textproc_import_s": 0.0,
+      "torch_version": "2.1.2+cpu",
+      "torch_cuda_available": false,
+      "torch_cuda_version": null,
+      "easyocr_version": "1.7.2",
+      "textproc_module_present": true,
+      "peak_rss_mb": 231.35,
+      "peak_wset_mb": 232.68,
+      "elapsed_wall_s": 3.4422,
+      "text_repeats": null
+    },
+    "text": {
+      "status": "ok",
+      "section": "text",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-text-20261228-051318.log",
+      "elapsed_s": 6.973,
+      "returncode": 0,
+      "implementation": "screenspeecher.textproc",
+      "processor_init_s": 5.586,
+      "fixtures": {
+        "100": {
+          "runs": 3,
+          "dict_correct": {
+            "count": 3,
+            "min_s": 0.0,
+            "median_s": 0.0002,
+            "p95_s": 0.5573,
+            "max_s": 0.5573
+          },
+          "process": {
+            "count": 3,
+            "min_s": 0.0204,
+            "median_s": 0.0249,
+            "p95_s": 0.0291,
+            "max_s": 0.0291
+          },
+          "total": {
+            "count": 3,
+            "min_s": 0.0204,
+            "median_s": 0.0251,
+            "p95_s": 0.5865,
+            "max_s": 0.5865
+          }
+        },
+        "500": {
+          "runs": 3,
+          "dict_correct": {
+            "count": 3,
+            "min_s": 0.0002,
+            "median_s": 0.0003,
+            "p95_s": 0.2427,
+            "max_s": 0.2427
+          },
+          "process": {
+            "count": 3,
+            "min_s": 0.0839,
+            "median_s": 0.0888,
+            "p95_s": 0.0996,
+            "max_s": 0.0996
+          },
+          "total": {
+            "count": 3,
+            "min_s": 0.0842,
+            "median_s": 0.0998,
+            "p95_s": 0.3316,
+            "max_s": 0.3316
+          }
+        },
+        "1000": {
+          "runs": 1,
+          "dict_correct": {
+            "count": 1,
+            "min_s": 0.0005,
+            "median_s": 0.0005,
+            "p95_s": 0.0005,
+            "max_s": 0.0005
+          },
+          "process": {
+            "count": 1,
+            "min_s": 0.2193,
+            "median_s": 0.2193,
+            "p95_s": 0.2193,
+            "max_s": 0.2193
+          },
+          "total": {
+            "count": 1,
+            "min_s": 0.2198,
+            "median_s": 0.2198,
+            "p95_s": 0.2198,
+            "max_s": 0.2198
+          }
+        }
+      },
+      "output_sha256": {
+        "100": "1b547cb7aed6424c346f109bae2a82015b146e81a457951c731a8387b6d35070",
+        "500": "840e79a6d2488ef55225620dbdb540cda0ebcd19fb2aa6ee5be7a1311cba59a7",
+        "1000": "088a9f6b44d6bdd852d9299ce4edb5fb4361ec1779470db6d9ab6a32aff400a3"
+      },
+      "control_outputs": {
+        "1": {
+          "corrected": "Цена 150 рублей, скидка 20% до 31.12.2026. Доставка 2-3 дня.\n",
+          "processed": "Цен+а сто пятьдес+ят рубл+ей, ск+идка двадцать% до тр+идцать од+ин и двенадцать.две т+ысячи дв+адцать шесть. … Дост+авка от два до три дня … "
+        },
+        "2": {
+          "corrected": "ИНТЕРНЕТ МАГАЗИН: заказ № 42, вес 2,5 кг, рост 1.75 м.\n",
+          "processed": "ИНТЕРН+ЕТ МАГАЗ+ИН… зак+аз № с+орок два, вес два и пять килогр+амм, рост од+ин и с+емьдесят пять метр … "
+        },
+        "3": {
+          "corrected": "Hello world! Это тест распознавания и озвучивания текста.\n",
+          "processed": "Hello world… +Это тест распознав+ания и озв+учивания т+екста … "
+        }
+      },
+      "peak_rss_mb": 595.15,
+      "peak_wset_mb": 644.68,
+      "elapsed_wall_s": 8.3743,
+      "text_repeats": null
+    },
+    "ocr": {
+      "status": "ok",
+      "section": "ocr",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-ocr-20261228-051326.log",
+      "elapsed_s": 7.1763,
+      "returncode": 0,
+      "image": "ocr_1000x260.png",
+      "implementation": "screenspeecher.ocr",
+      "reader_init_s": 1.8925,
+      "first_read_s": 1.356,
+      "warm_read_s": 1.2125,
+      "recognized_text": "Цена 150 рублей за 2,5 кг Скидка действует до 31.12.2026 Hello world: OCR test 2026 Total price 1500 rubles",
+      "average_confidence": 0.8902,
+      "first_recognized_text": "Цена 150 рублей за 2,5 кг Скидка действует до 31.12.2026 Hello world: OCR test 2026 Total price 1500 rubles",
+      "peak_rss_mb": 757.43,
+      "peak_wset_mb": 757.73,
+      "elapsed_wall_s": 7.9455,
+      "text_repeats": null
+    },
+    "tts": {
+      "status": "ok",
+      "section": "tts",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-tts-20261228-051334.log",
+      "elapsed_s": 27.311,
+      "returncode": 0,
+      "model_load_s": 0.985,
+      "short_first_s": 7.605,
+      "short_warm_s": 13.3156,
+      "long_s": 1.2745,
+      "short_audio_s": 1.8125,
+      "long_audio_s": 40.95,
+      "short_chars": 33,
+      "long_chars": 610,
+      "sample_rate": 48000,
+      "speaker": "kseniya",
+      "pipeline_chars": 1021,
+      "pipeline_chunks": 3,
+      "pipeline_first_audio_s": 0.8417,
+      "pipeline_total_s": 2.3698,
+      "time_to_first_sound_s": 0.8417,
+      "time_to_first_sound_note": "screenspeecher.tts pipeline: first 350-char chunk is played immediately; next chunks are synthesized while the previous plays",
+      "implementation": "screenspeecher.tts",
+      "peak_rss_mb": 730.64,
+      "peak_wset_mb": 730.65,
+      "elapsed_wall_s": 28.3389,
+      "text_repeats": null
+    },
+    "sr": {
+      "status": "ok",
+      "section": "sr",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-sr-20261228-051402.log",
+      "elapsed_s": 26.0912,
+      "returncode": 0,
+      "implementation": "screenspeecher.upscale",
+      "mode": "adaptive_modes",
+      "model_load_s": 3.0152,
+      "model_warmup_s": 0.2586,
+      "balanced_sr_max_pixels": 90000,
+      "balanced_lanczos_max_pixels": 250000,
+      "max_output_mp": 4.0,
+      "modes": {
+        "balanced": [
+          {
+            "input": [
+              320,
+              180
+            ],
+            "output": [
+              2560,
+              1440
+            ],
+            "seconds": 3.7189,
+            "used_sr": true,
+            "scale": 8,
+            "plan": "balanced: small area, RealESRGAN x4 + Lanczos x2",
+            "fallback_reason": null
+          },
+          {
+            "input": [
+              640,
+              360
+            ],
+            "output": [
+              1280,
+              720
+            ],
+            "seconds": 0.0108,
+            "used_sr": false,
+            "scale": 2,
+            "plan": "balanced: medium area, Lanczos x2",
+            "fallback_reason": null
+          },
+          {
+            "input": [
+              1280,
+              720
+            ],
+            "output": [
+              1280,
+              720
+            ],
+            "seconds": 0.0021,
+            "used_sr": false,
+            "scale": 1,
+            "plan": "balanced: original resolution",
+            "fallback_reason": null
+          }
+        ],
+        "quality": [
+          {
+            "input": [
+              320,
+              180
+            ],
+            "output": [
+              2560,
+              1440
+            ],
+            "seconds": 3.925,
+            "used_sr": true,
+            "scale": 8,
+            "plan": "quality: RealESRGAN x4 + Lanczos x2",
+            "fallback_reason": null
+          },
+          {
+            "input": [
+              640,
+              360
+            ],
+            "output": [
+              2560,
+              1440
+            ],
+            "seconds": 14.8661,
+            "used_sr": true,
+            "scale": 4,
+            "plan": "quality: RealESRGAN x4 (output cap)",
+            "fallback_reason": null
+          },
+          {
+            "input": [
+              1280,
+              720
+            ],
+            "output": [
+              2560,
+              1440
+            ],
+            "seconds": 0.2089,
+            "used_sr": false,
+            "scale": 2,
+            "plan": "quality: Lanczos x2 (output cap)",
+            "fallback_reason": null
+          }
+        ],
+        "fast": [
+          {
+            "input": [
+              320,
+              180
+            ],
+            "output": [
+              320,
+              180
+            ],
+            "seconds": 0.0,
+            "used_sr": false,
+            "scale": 1,
+            "plan": "fast: no upscaling",
+            "fallback_reason": null
+          },
+          {
+            "input": [
+              640,
+              360
+            ],
+            "output": [
+              640,
+              360
+            ],
+            "seconds": 0.0001,
+            "used_sr": false,
+            "scale": 1,
+            "plan": "fast: no upscaling",
+            "fallback_reason": null
+          },
+          {
+            "input": [
+              1280,
+              720
+            ],
+            "output": [
+              1280,
+              720
+            ],
+            "seconds": 0.0018,
+            "used_sr": false,
+            "scale": 1,
+            "plan": "fast: no upscaling",
+            "fallback_reason": null
+          }
+        ]
+      },
+      "peak_rss_mb": 3916.26,
+      "peak_wset_mb": 3966.27,
+      "elapsed_wall_s": 27.2974,
+      "text_repeats": null
+    },
+    "startup": {
+      "status": "ok",
+      "section": "startup",
+      "worker_log": "R:\\Temp\\ScreenSpeecher-bench\\bench-worker-startup-20261228-051430.log",
+      "elapsed_s": 10.3386,
+      "returncode": 0,
+      "ready_s": 10.2359,
+      "ready_line": "2026-12-28 05:14:40 | INFO     | Программа готова. Модели загружены; апскейл: balanced; журнал: C:\\Users\\Admin\\AppData\\Local\\ScreenSpeecher\\logs\\ScreenSpeecher.log",
+      "app_peak_wset_mb": 1173.76,
+      "terminated_cleanly": true,
+      "command": "python ScreenSpeecher.py",
+      "peak_rss_mb": 20.61,
+      "peak_wset_mb": 21.3,
+      "elapsed_wall_s": 10.4949,
+      "text_repeats": null
+    }
+  }
+}
