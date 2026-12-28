@@ -376,6 +376,7 @@ modules = [
     'tkinter', 'pyautogui', 'easyocr', 'soundfile', 'torch', 'torchvision',
     'keyboard', 'PIL', 'loguru', 'num2words', 'sounddevice', 'cv2', 'numpy',
     'realesrgan', 'basicsr', 'huggingface_hub', 'russian_text_stresser',
+    'psutil', 'pytest',
 ]
 failed = []
 for name in modules:

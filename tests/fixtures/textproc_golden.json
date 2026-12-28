@@ -1,0 +1,154 @@
+{
+  "source": "pre-refactor ScreenSpeecher.py at cf0616d",
+  "stresser": "tests.helpers.FirstVowelStresser",
+  "dictionary": [
+    "привет",
+    "мир",
+    "кот",
+    "дом"
+  ],
+  "dict_cases": [
+    {
+      "name": "exact_lower",
+      "input": "привет",
+      "expected": "привет"
+    },
+    {
+      "name": "exact_upper",
+      "input": "ПРИВЕТ",
+      "expected": "ПРИВЕТ"
+    },
+    {
+      "name": "title_case_skipped",
+      "input": "Привет",
+      "expected": "Привет"
+    },
+    {
+      "name": "group_replacement_lower",
+      "input": "нир",
+      "expected": "мир"
+    },
+    {
+      "name": "group_replacement_upper",
+      "input": "НИР",
+      "expected": "МИР"
+    },
+    {
+      "name": "fuzzy_lower",
+      "input": "приветь",
+      "expected": "привет"
+    },
+    {
+      "name": "fuzzy_upper",
+      "input": "ПРИВЕТЬ",
+      "expected": "ПРИВЕТ"
+    },
+    {
+      "name": "glue_lower",
+      "input": "котдом",
+      "expected": "кот дом"
+    },
+    {
+      "name": "glue_upper",
+      "input": "КОТДОМ",
+      "expected": "КОТ ДОМ"
+    },
+    {
+      "name": "latin_and_digits",
+      "input": "test123",
+      "expected": "test123"
+    },
+    {
+      "name": "mixed_punctuation",
+      "input": "нир, приветь! котдом.",
+      "expected": "мир, привет! кот дом."
+    },
+    {
+      "name": "title_and_upper_mix",
+      "input": "Привет МИР нир",
+      "expected": "Привет МИР мир"
+    }
+  ],
+  "process_cases": [
+    {
+      "name": "range",
+      "input": "Диапазон 2-3 дня.",
+      "expected": "Д+иапазон +от дв+а д+о тр+и дн+я … "
+    },
+    {
+      "name": "negative",
+      "input": "Температура -15 градусов.",
+      "expected": "Т+емпература м+инус п+ятнадцать гр+адусов … "
+    },
+    {
+      "name": "decimal_comma",
+      "input": "Вес 2,5 кг.",
+      "expected": "В+ес дв+а +и п+ять к+илограмм … "
+    },
+    {
+      "name": "decimal_dot",
+      "input": "Значение 1.53 метра.",
+      "expected": "Зн+ачение +один +и п+ятьдесят тр+и м+етра … "
+    },
+    {
+      "name": "decimal_leading_zero",
+      "input": "Доля 0.05 литра.",
+      "expected": "Д+оля н+оль +и п+ять л+итра … "
+    },
+    {
+      "name": "units",
+      "input": "Длина 5 см, 3 мм, 2 м, 10 кг, 500 г, 3 л, 2 ч, 15 мин, 30 сек.",
+      "expected": "Дл+ина п+ять с+антиметр, тр+и м+иллиметр, дв+а м+етр, д+есять к+илограмм, п+ятьсот гр+амм, тр+и л+итр, дв+а ч+ас, п+ятнадцать м+инута, тр+идцать с+екунда … "
+    },
+    {
+      "name": "large_number",
+      "input": "Число 123456.",
+      "expected": "Ч+исло ст+о дв+адцать тр+и т+ысячи ч+етыреста п+ятьдесят ш+есть … "
+    },
+    {
+      "name": "sentences_punctuation",
+      "input": "Это первое. Это второе? Хорошо!",
+      "expected": "+Это п+ервое. … +Это вт+орое… Х+орошо! … "
+    },
+    {
+      "name": "dash_short",
+      "input": "Да - нет.",
+      "expected": "Д+а … - н+ет … "
+    },
+    {
+      "name": "dash_long",
+      "input": "Привет — мир.",
+      "expected": "Пр+ивет … — м+ир … "
+    },
+    {
+      "name": "paragraphs",
+      "input": "Первый абзац.\n\nВторой абзац.",
+      "expected": "П+ервый +абзац. … Вт+орой +абзац … "
+    },
+    {
+      "name": "no_final_punctuation",
+      "input": "Привет",
+      "expected": "Пр+ивет … "
+    },
+    {
+      "name": "latin_and_digits",
+      "input": "Hello world 2026",
+      "expected": "Hello world дв+е т+ысячи дв+адцать ш+есть … "
+    },
+    {
+      "name": "ellipsis_input",
+      "input": "Это тест… Продолжение.",
+      "expected": "+Это т+ест… Пр+одолжение … "
+    },
+    {
+      "name": "uppercase_words",
+      "input": "ПРИВЕТ МИР 150",
+      "expected": "ПР+ИВЕТ М+ИР ст+о п+ятьдесят … "
+    },
+    {
+      "name": "ranges_and_negative",
+      "input": "2-3 кг, -4 градуса.",
+      "expected": "+от дв+а д+о тр+и к+илограмм, м+инус ч+етыре гр+адуса … "
+    }
+  ]
+}

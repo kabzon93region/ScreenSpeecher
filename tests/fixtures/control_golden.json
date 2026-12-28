@@ -1,0 +1,20 @@
+{
+  "source": "legacy pipeline with real russian-dict.txt and RussianTextStresser",
+  "controls": [
+    {
+      "input_file": "benchmarks/fixtures/control_1.txt",
+      "corrected": "Цена 150 рублей, скидка 20% до 31.12.2026. Доставка 2-3 дня.\n",
+      "processed": "Цен+а сто пятьдес+ят рубл+ей, ск+идка двадцать% до тр+идцать од+ин и двенадцать.две т+ысячи дв+адцать шесть. … Дост+авка от два до три дня … "
+    },
+    {
+      "input_file": "benchmarks/fixtures/control_2.txt",
+      "corrected": "ИНТЕРНЕТ МАГАЗИН: заказ № 42, вес 2,5 кг, рост 1.75 м.\n",
+      "processed": "ИНТЕРН+ЕТ МАГАЗ+ИН… зак+аз № с+орок два, вес два и пять килогр+амм, рост од+ин и с+емьдесят пять метр … "
+    },
+    {
+      "input_file": "benchmarks/fixtures/control_3.txt",
+      "corrected": "Hello world! Это тест распознавания и озвучивания текста.\n",
+      "processed": "Hello world… +Это тест распознав+ания и озв+учивания т+екста … "
+    }
+  ]
+}
